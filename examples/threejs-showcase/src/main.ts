@@ -4,20 +4,9 @@
  * Recordings are real model output captured by scripts/record.ts (the dev sample is the one
  * hand-written exception, marked as such until real recordings replace it).
  */
-import {
-  Box,
-  createLibrary,
-  createRenderer,
-  Cyl,
-  Figure,
-  Group,
-  Label,
-  type ThreeRenderer,
-} from "@openuidev/threejs-lang";
+import { createRenderer, threeLibrary, type ThreeRenderer } from "@openuidev/threejs-lang";
 import { replay, type Recording } from "./replay";
 
-// Temporary library until the package's threeLibrary exists (Task 22 replaces this).
-const library = createLibrary({ components: [Figure, Box, Cyl, Group, Label], root: "Figure" });
 
 const recordings = Object.entries(
   import.meta.glob<Recording>("../recordings/*.json", { eager: true, import: "default" }),
@@ -46,9 +35,9 @@ function play() {
   const entry = recordings.find((r) => r.name === sceneSelect.value) ?? recordings[0];
   if (!entry) return;
   promptEl.textContent = entry.rec.prompt;
-  badge.textContent = entry.name === "dev-sample" ? "dev sample (hand-written)" : entry.rec.model;
+  badge.textContent = entry.name.startsWith("dev-") ? "dev sample (hand-written)" : entry.rec.model;
   renderer = createRenderer(stage, {
-    library,
+    library: threeLibrary,
     onError: (errors) => errors.length && console.warn("[showcase] errors", errors),
   });
   const r = renderer;
