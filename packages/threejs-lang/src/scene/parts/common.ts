@@ -403,6 +403,8 @@ const ENTER_MS = 250;
  * shape. Under reduced motion the part simply appears.
  */
 export function enterAnimation(part: PartInstance, ctx: RenderContext): void {
+  // A hidden template (Repeat) is never seen: its copies appear at full size at once.
+  if (ctx.inTemplate) return;
   part.entering = true;
   part.fade = 0;
   part.root.scale.setScalar(0.001);

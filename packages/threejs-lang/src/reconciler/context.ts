@@ -48,6 +48,11 @@ export interface RenderContext {
   /** The host's image search, used by Photo for non-URL sources. */
   resolveImage?: (phrase: string) => Promise<string>;
   /**
+   * True for a hidden template (Repeat's part, which is copied, never shown itself): parts then
+   * skip their enter animation.
+   */
+  inTemplate?: boolean;
+  /**
    * Mount a value (an element, an array of them, text, null) into `host`, reconciled against what
    * this calling instance mounted there before. `ctx` overrides fields of the child context.
    * Passing `null` disposes everything mounted into that host.
