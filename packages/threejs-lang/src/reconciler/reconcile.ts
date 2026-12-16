@@ -30,6 +30,7 @@ import { rendersSame } from "@openuidev/lang-core/runtime";
 import * as THREE from "three";
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import type { ChildHost, Library, ThreeComponent } from "../library";
+import { withBoundary, type RenderFailure } from "./boundary";
 import { deriveContext, type RenderContext } from "./context";
 
 export type { PartRegistry } from "./context";
@@ -88,17 +89,6 @@ interface Slot {
   entries: Map<string, Entry>;
   /** The entries in source order. */
   order: Entry[];
-}
-
-type RenderFailure = { component: string; error: unknown };
-
-/** Runs a lifecycle call. Task 6 replaces this with a per-element error boundary. */
-function withBoundary(
-  _component: string,
-  run: () => void,
-  _report: (failure: RenderFailure | null) => void,
-): void {
-  run();
 }
 
 export function createReconciler(
