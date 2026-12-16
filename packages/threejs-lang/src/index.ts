@@ -39,3 +39,8 @@ export { createRenderer } from "./createRenderer";
 export type { ThreeRenderer, ThreeRendererOptions } from "./createRenderer";
 export { createNoopBackend, createWebGLBackend } from "./gpu/backend";
 export type { GpuBackend, ViewportRect } from "./gpu/backend";
+
+// ─── Scene ───
+
+export { Figure } from "./scene/Figure";
+export type { FigureHandle } from "./scene/Figure";

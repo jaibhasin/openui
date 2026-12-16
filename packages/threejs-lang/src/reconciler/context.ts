@@ -13,12 +13,12 @@
 import type { RendererView } from "@openuidev/lang-core/runtime";
 import type * as THREE from "three";
 import type { ChildHost } from "../library";
+import type { FrameLoop } from "../loop/frameLoop";
+import type { FigureHandle } from "../scene/Figure";
+import type { GeometryCache } from "../scene/geometryCache";
+import type { MaterialCache } from "../scene/materials";
 
-// Placeholders until the modules that implement these land (Tasks 4, 8, 9, 18).
-type FrameLoop = any;
-type FigureHandle = any;
-type GeometryCache = any;
-type MaterialCache = any;
+// Placeholder until Paper lands (Task 18).
 type PaperHandle = any;
 
 /**

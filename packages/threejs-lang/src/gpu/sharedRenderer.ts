@@ -38,6 +38,8 @@ export interface SharedRenderer {
   requestFrame(): void;
   /** Drop this holder's reference; the last release disposes the backend and canvas. */
   release(): void;
+  /** The backend's shared environment map (see GpuBackend.environment), or null. */
+  environment(): THREE.Texture | null;
 }
 
 /*
@@ -182,6 +184,7 @@ function createSharedRenderer(
   const self: SharedRenderer & { teardown(): void } = {
     canvas: gpu.canvas,
     requestFrame,
+    environment: () => (disposed ? null : (gpu.environment?.() ?? null)),
     register(entry) {
       if (disposed) return () => {};
       const reg: Registered = { entry, clipParent: findScrollParent(entry.element) };

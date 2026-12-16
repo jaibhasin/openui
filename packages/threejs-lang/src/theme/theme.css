@@ -53,3 +53,30 @@
 .oui3-streaming .oui3-interactive {
   pointer-events: none;
 }
+
+/* ── Figure: a title bar and a viewport the shared WebGL canvas paints into ── */
+.oui3-figure {
+  margin: 0;
+  border-radius: var(--oui3-radius);
+  border: 1.5px solid var(--oui3-ink);
+  overflow: hidden;
+  background: transparent;
+}
+.oui3-figure-title {
+  padding: 6px 12px;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+  border-bottom: 1.5px solid var(--oui3-ink);
+}
+.oui3-figure-viewport {
+  position: relative;
+  width: 100%;
+  /* The canvas shows through: keep the box transparent. */
+  background: transparent;
+  touch-action: none;
+  cursor: grab;
+}
+.oui3-figure-labels > * {
+  /* Floating UI inside a Figure stays clickable even though the layer itself is click-through. */
+  pointer-events: auto;
+}

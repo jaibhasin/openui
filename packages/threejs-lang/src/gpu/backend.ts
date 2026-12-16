@@ -12,6 +12,7 @@
  * from the top, while WebGL measures it up from the bottom; renderViewport flips it.
  */
 import * as THREE from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 /** A rectangle in CSS px, relative to the browser viewport (origin top-left, y grows down). */
 export interface ViewportRect {
@@ -42,6 +43,11 @@ export interface GpuBackend {
   ): void;
   /** Make the whole canvas transparent again (done once at the start of every frame). */
   clear(): void;
+  /**
+   * The shared environment map every Figure's materials reflect (a soft virtual studio), or null
+   * when the backend can't make one (tests). Built once on first use; owned by the backend.
+   */
+  environment?(): THREE.Texture | null;
   /** Free the WebGL context and its GPU memory. */
   dispose(): void;
 }
@@ -92,8 +98,23 @@ export function createWebGLBackend(): GpuBackend {
     height: r.height,
   });
 
+  // An environment map is a picture of the surroundings that shiny materials reflect. PMREM
+  // ("prefiltered mipmapped radiance environment map") pre-blurs it at several roughness levels,
+  // so rough metal reflects a soft blur and chrome a sharp image. Built once, shared by all.
+  let envMap: THREE.Texture | null = null;
+
   return {
     canvas,
+    environment() {
+      if (!envMap) {
+        const pmrem = new THREE.PMREMGenerator(renderer);
+        const room = new RoomEnvironment();
+        envMap = pmrem.fromScene(room, 0.04).texture;
+        room.dispose();
+        pmrem.dispose();
+      }
+      return envMap;
+    },
     setSize(w, h, dpr) {
       cssHeight = h;
       renderer.setPixelRatio(dpr);
@@ -118,6 +139,7 @@ export function createWebGLBackend(): GpuBackend {
       renderer.setScissorTest(true);
     },
     dispose() {
+      envMap?.dispose();
       renderer.dispose();
       // Ask the browser to free the context now instead of waiting for garbage collection.
       renderer.forceContextLoss();
