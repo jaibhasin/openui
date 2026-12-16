@@ -1,12 +1,17 @@
 /**
- * Injects the theme stylesheet (theme.css) into a document, once.
+ * Injects the theme stylesheet (theme.css + sketch.css + ui.css) into a document, once.
  *
  * The package ships no separate CSS file to import: `createRenderer` calls `injectTheme` so the
  * renderer works with zero setup. The <style> tag is marked with a data attribute; later calls
  * (a second renderer on the page) find it and do nothing. The hand-drawn webfont is a <link>
  * the host can point elsewhere, or turn off with `fontUrl: null` (then the CSS fallbacks apply).
  */
-import css from "./theme.css?raw";
+import sketchCss from "./sketch.css?raw";
+import themeCss from "./theme.css?raw";
+import uiCss from "./ui.css?raw";
+
+/** The whole stylesheet: base theme, then the sketch and UI component styles. */
+const css = [themeCss, sketchCss, uiCss].join("\n");
 
 /** The default hand-drawn font: Patrick Hand from Google Fonts. */
 export const DEFAULT_FONT_URL =
