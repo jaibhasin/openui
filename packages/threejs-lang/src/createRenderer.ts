@@ -1,0 +1,171 @@
+/**
+ * createRenderer: the public entry point that ties everything together.
+ *
+ *   host page ──update(text)──▶ lang-core runtime ──tree──▶ reconciler ──▶ DOM + three.js
+ *                                     ▲                                        │
+ *                                     └──── store/query changes (subscribe) ───┘
+ *
+ * lang-core owns parsing, evaluation, state, queries and actions; this file only follows the
+ * runtime's lifecycle, exactly as vue-lang's useRendererRuntime and lang-core's headless driver
+ * do:
+ *
+ *   create   createRendererRuntime(...) once, subscribe for re-renders
+ *   update   render(text, isStreaming) → reconcile the tree → mount() the first time, else commit()
+ *   notify   a store or query change re-renders with the last inputs (coalesced to one microtask)
+ *   dispose  unmount(), dispose every instance, release the shared WebGL renderer, remove the DOM
+ *
+ * The HTML root layer (div.openui-three-root) fills the container; Figures inside it register
+ * viewports with the page-wide shared WebGL canvas (gpu/sharedRenderer.ts).
+ */
+import type { ActionEvent, OpenUIError, ParseResult } from "@openuidev/lang-core";
+import {
+  createRendererRuntime,
+  type RendererRuntime,
+  type RendererView,
+  type ToolProviderInput,
+} from "@openuidev/lang-core/runtime";
+import type { GpuBackend } from "./gpu/backend";
+import { acquireSharedRenderer, type SharedRenderer } from "./gpu/sharedRenderer";
+import type { ChildHost, Library } from "./library";
+import { createFrameLoop } from "./loop/frameLoop";
+import { createPartRegistry, type RenderContext } from "./reconciler/context";
+import { createReconciler, type Reconciler } from "./reconciler/reconcile";
+import { createGeometryCache } from "./scene/geometryCache";
+import { createMaterialCache } from "./scene/materials";
+import { injectTheme } from "./theme/injectTheme";
+
+export interface ThreeRendererOptions {
+  /** A library built with this package's createLibrary (e.g. threeLibrary). Fixed for life. */
+  library: Library;
+  toolProvider?: ToolProviderInput;
+  initialState?: Record<string, unknown>;
+  onAction?: (event: ActionEvent) => void;
+  onStateUpdate?: (state: Record<string, unknown>) => void;
+  onError?: (errors: OpenUIError[]) => void;
+  onParseResult?: (result: ParseResult | null) => void;
+  /** The host's image search for Photo: a phrase in, an image URL out. */
+  resolveImage?: (phrase: string) => Promise<string>;
+  /** The WebGL backend; tests pass createNoopBackend(). Only the first renderer's is used. */
+  gpu?: GpuBackend;
+  /** The hand-drawn font stylesheet URL; null loads none. Default: Patrick Hand (Google Fonts). */
+  fontUrl?: string | null;
+}
+
+export interface ThreeRenderer {
+  /** Call on every chunk, and once more with isStreaming=false when the reply ends. */
+  update(text: string | null, isStreaming: boolean): void;
+  /** Release GPU resources, listeners and DOM. Later calls do nothing. */
+  dispose(): void;
+}
+
+export function createRenderer(
+  container: HTMLElement,
+  options: ThreeRendererOptions,
+): ThreeRenderer {
+  // Options are read live (as vue-lang reads props), so a host may mutate callbacks later.
+  const opts = options;
+  const runtime: RendererRuntime = createRendererRuntime({
+    library: opts.library,
+    initialState: () => opts.initialState,
+    toolProvider: () => opts.toolProvider,
+    callbacks: () => ({
+      onAction: opts.onAction,
+      onStateUpdate: opts.onStateUpdate,
+      onError: opts.onError,
+      onParseResult: opts.onParseResult,
+    }),
+  });
+
+  const shared: SharedRenderer = acquireSharedRenderer(opts.gpu);
+  const doc = container.ownerDocument;
+  injectTheme(doc, { fontUrl: opts.fontUrl });
+  const root = doc.createElement("div");
+  root.className = "openui-three-root";
+  container.appendChild(root);
+  const host: ChildHost = { layer: "html", parent: root };
+
+  const loop = createFrameLoop();
+  // Every drawn frame of this renderer (animations, tweens) also redraws the shared canvas.
+  const stopFrameHook = loop.onFrame(() => shared.requestFrame());
+
+  // The base context; `view` is replaced on each render (lang-core keeps its identity while
+  // text streams, but a new response may bring a new one).
+  const base: Omit<RenderContext, "mountChildren"> = {
+    view: null as unknown as RendererView,
+    figure: null,
+    paper: null,
+    formName: undefined,
+    materials: createMaterialCache(),
+    geometries: createGeometryCache(),
+    loop,
+    parts: createPartRegistry(),
+    resolveImage: opts.resolveImage,
+  };
+  const reconciler: Reconciler = createReconciler(opts.library, base, {
+    setRenderError: (owner, failure) => runtime.setRenderError(owner, failure),
+  });
+
+  let text: string | null = null;
+  let streaming = false;
+  let hasInputs = false;
+  let mounted = false;
+  let disposed = false;
+  let scheduled = false;
+
+  function render() {
+    if (disposed || !hasInputs) return;
+    let out = runtime.render(text, streaming);
+    draw(out.view, out.tree.root);
+    if (!mounted) {
+      mounted = true;
+      runtime.mount();
+    } else {
+      runtime.commit();
+    }
+    // The commit may have registered queries or applied defaults: draw what they changed.
+    const after = runtime.render(text, streaming);
+    if (after !== out) {
+      out = after;
+      draw(out.view, out.tree.root);
+    }
+  }
+
+  function draw(view: RendererView, tree: Parameters<Reconciler["render"]>[0]) {
+    base.view = view;
+    root.classList.toggle("oui3-streaming", view.isStreaming);
+    reconciler.render(tree, host);
+    loop.invalidate();
+  }
+
+  // Store and query notifications: render again with the last inputs, once per microtask.
+  const unsubscribe = runtime.subscribe(() => {
+    if (scheduled || disposed) return;
+    scheduled = true;
+    queueMicrotask(() => {
+      scheduled = false;
+      render();
+    });
+  });
+
+  return {
+    update(nextText, isStreaming) {
+      if (disposed) return;
+      text = nextText;
+      streaming = isStreaming;
+      hasInputs = true;
+      render();
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      unsubscribe();
+      runtime.unmount();
+      reconciler.dispose();
+      stopFrameHook();
+      base.materials.disposeAll();
+      base.geometries.disposeAll();
+      root.remove();
+      shared.release();
+    },
+  };
+}

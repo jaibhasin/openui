@@ -10,5 +10,7 @@ export default defineConfig({
   test: {
     include: ["src/**/*.test.ts"],
     environment: "jsdom",
+    // Process CSS so `theme.css?raw` imports its real text (vitest blanks CSS by default).
+    css: true,
   },
 });

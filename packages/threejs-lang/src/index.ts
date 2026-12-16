@@ -31,3 +31,11 @@ export type {
   ThreeComponent,
 } from "./library";
 export type { PartRegistry, RenderContext } from "./reconciler/context";
+
+// ─── Renderer ───
+
+export type { ActionConfig, ToolProviderInput } from "@openuidev/lang-core/runtime";
+export { createRenderer } from "./createRenderer";
+export type { ThreeRenderer, ThreeRendererOptions } from "./createRenderer";
+export { createNoopBackend, createWebGLBackend } from "./gpu/backend";
+export type { GpuBackend, ViewportRect } from "./gpu/backend";

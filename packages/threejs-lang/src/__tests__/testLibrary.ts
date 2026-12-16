@@ -16,6 +16,9 @@ export const spies: { create: Mock; update: Mock; dispose: Mock } = {
   dispose: vi.fn(),
 };
 
+/** The context the last Box2 was created with (to reach the view in tests). */
+export const captured: { ctx: RenderContext | null } = { ctx: null };
+
 export function resetSpies() {
   for (const s of Object.values(spies)) s.mockClear();
 }
@@ -23,8 +26,9 @@ export function resetSpies() {
 /** A leaf <div> showing props.text. Throws in update when text === "boom" (boundary tests). */
 const box2: ThreeComponent<{ text?: string }, HTMLElement> = {
   kind: "html",
-  create(_ctx, props) {
+  create(ctx, props) {
     spies.create("Box2", props);
+    captured.ctx = ctx;
     const el = document.createElement("div");
     el.className = "box2";
     return el;

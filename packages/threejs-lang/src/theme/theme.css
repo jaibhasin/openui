@@ -1,0 +1,55 @@
+/*
+ * threejs-lang theme: one look across the scene and UI libraries, taken from Clicky's lessons —
+ * warm grid paper, a hand-drawn font, soft pastel tones.
+ *
+ * Everything is a CSS variable on `.openui-three-root`, so a host re-themes by overriding them:
+ *   .openui-three-root { --oui3-ink: #102030; --oui3-bg: transparent; }
+ * `--oui3-bg` is the page background; keeping it a variable keeps a future see-through overlay
+ * mode possible. Classes are prefixed `oui3-`.
+ */
+.openui-three-root {
+  --oui3-bg: #f4efe4;
+  --oui3-paper: #fbf8f1;
+  --oui3-ink: #2b2a28;
+  --oui3-ink-soft: #6b665d;
+  --oui3-grid: rgba(80, 110, 140, 0.12);
+  --oui3-font-hand: "Patrick Hand", "Comic Neue", "Segoe Print", cursive;
+  --oui3-font-ui: var(--oui3-font-hand);
+  --oui3-sky: #7fb7e6;
+  --oui3-mint: #7fcfa8;
+  --oui3-peach: #f4a97f;
+  --oui3-lilac: #b9a3e3;
+  --oui3-lemon: #f3d36b;
+  --oui3-red: #e07a6c;
+  --oui3-radius: 10px;
+  --oui3-gap: 12px;
+  --oui3-shadow: 0 1px 0 rgba(0, 0, 0, 0.04), 0 6px 18px rgba(60, 50, 30, 0.1);
+
+  box-sizing: border-box;
+  background: var(--oui3-bg);
+  color: var(--oui3-ink);
+  font-family: var(--oui3-font-ui);
+  font-size: 17px;
+  line-height: 1.35;
+  padding: var(--oui3-gap);
+  position: relative;
+}
+.openui-three-root *,
+.openui-three-root *::before,
+.openui-three-root *::after {
+  box-sizing: border-box;
+}
+
+/* The grid paper pattern, shared by Paper, Figure title bars and Cards. */
+.oui3-grid-paper {
+  background-color: var(--oui3-paper);
+  background-image:
+    linear-gradient(var(--oui3-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--oui3-grid) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* Interactions are disabled while the reply is still streaming. */
+.oui3-streaming .oui3-interactive {
+  pointer-events: none;
+}
