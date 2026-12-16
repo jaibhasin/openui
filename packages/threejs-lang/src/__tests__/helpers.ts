@@ -106,3 +106,25 @@ export function stream(h: Harness, text: string, n = 3): void {
   for (let i = 1; i <= n; i++) h.update(text.slice(0, i * size), true);
   h.update(text, false);
 }
+
+// ─── A probe part that records the context it was created with ───
+
+import { z } from "zod/v4";
+import { defineComponent } from "../library";
+import type { RenderContext } from "../reconciler/context";
+
+export const probed: { ctx: RenderContext | null } = { ctx: null };
+export const Probe = defineComponent({
+  name: "Probe",
+  props: z.object({}),
+  description: "test probe",
+  component: {
+    kind: "object3d",
+    create(ctx) {
+      probed.ctx = ctx;
+      return new THREE.Group();
+    },
+    update() {},
+    dispose() {},
+  },
+});

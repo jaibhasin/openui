@@ -51,7 +51,7 @@ export function fitCamera(
  * finished its enter animation (parts store their target scale in `userData.oui3TargetScale`)
  * and ignoring the root's own spin, so the framing stays steady.
  */
-export function measureParts(root: THREE.Object3D): THREE.Box3 {
+export function measureParts(root: THREE.Object3D, ignoreRotation = true): THREE.Box3 {
   const swapped: { obj: THREE.Object3D; scale: THREE.Vector3 }[] = [];
   root.traverse((obj) => {
     const target = obj.userData.oui3TargetScale as THREE.Vector3 | undefined;
@@ -61,7 +61,7 @@ export function measureParts(root: THREE.Object3D): THREE.Box3 {
     }
   });
   const rotation = root.rotation.clone();
-  root.rotation.set(0, 0, 0);
+  if (ignoreRotation) root.rotation.set(0, 0, 0);
   root.updateMatrixWorld(true);
 
   const box = new THREE.Box3();

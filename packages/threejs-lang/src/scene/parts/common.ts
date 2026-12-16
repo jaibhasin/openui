@@ -266,12 +266,19 @@ export function applyPartCommon(
 
   const target = new THREE.Vector3(...scale.value);
   const transformChanged =
-    !root.position.equals(new THREE.Vector3(...at.value)) ||
+    !(root.userData.oui3Rest as THREE.Vector3 | undefined)?.equals(
+      new THREE.Vector3(...at.value),
+    ) ||
     !sameRotation(root.rotation, rot.value) ||
     !(root.userData.oui3TargetScale as THREE.Vector3 | undefined)?.equals(target) ||
     root.visible === !!options.hidden;
 
-  root.position.set(...at.value);
+  // The rest position is `at`; a parent Group's explode adds an offset on top (effects.ts).
+  const rest = new THREE.Vector3(...at.value);
+  root.userData.oui3Rest = rest;
+  root.position.copy(rest);
+  const offset = root.userData.oui3Offset as THREE.Vector3 | undefined;
+  if (offset) root.position.add(offset);
   root.rotation.set(
     THREE.MathUtils.degToRad(rot.value[0]),
     THREE.MathUtils.degToRad(rot.value[1]),
