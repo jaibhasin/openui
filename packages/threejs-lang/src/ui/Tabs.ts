@@ -130,14 +130,22 @@ function select(inst: TabsInstance, ctx: RenderContext, value: string): void {
   render(inst, ctx);
 }
 
-/** Build a Tabs component whose items' `children` accept `childUnion`. */
-export function makeTabs(childUnion: z.ZodType): DefinedComponent {
+/**
+ * Build a Tabs component whose items' `children` accept `childUnion`. Pass a function instead
+ * of a schema when the union contains Tabs itself (or anything that contains Tabs): the union is
+ * then read lazily, the first time the schema is used, by which time every member exists.
+ */
+export function makeTabs(childUnion: z.ZodType | (() => z.ZodType)): DefinedComponent {
+  const union = typeof childUnion === "function" ? childUnion : () => childUnion;
   const tabsProps = z.object({
     items: z.array(
       z.object({
         value: z.string(),
         label: z.string(),
-        children: z.array(childUnion),
+        // A getter is zod's way of writing a recursive schema.
+        get children() {
+          return z.array(union());
+        },
       }),
     ),
     value: reactive(z.string().optional()),

@@ -1,0 +1,165 @@
+// Tests for the assembled libraries (uiLibrary, sceneLibrary, threeLibrary) and the prompt.
+import { createParser } from "@openuidev/lang-core";
+import { describe, expect, it } from "vitest";
+import { promptOptions } from "../libraries/promptOptions";
+import { sceneLibrary } from "../libraries/sceneLibrary";
+import { threeLibrary } from "../libraries/threeLibrary";
+import { uiLibrary } from "../libraries/uiLibrary";
+import { parseMaterial } from "../scene/materials";
+import specText from "../../../../spec/fixtures/1.0/library.json?raw";
+
+const specLibrary = JSON.parse(specText) as { schema: { $defs: Record<string, { properties?: object; required?: string[] }> } };
+
+const SPEC_COMPONENTS = [
+  "Stack",
+  "Card",
+  "Text",
+  "Tag",
+  "Metric",
+  "Button",
+  "Form",
+  "Input",
+  "Select",
+  "SelectItem",
+  "Table",
+  "Col",
+];
+
+/** spec/language.md 1.3: names a library must not use (built-ins and actions without the @). */
+const RESERVED = [
+  "true",
+  "false",
+  "null",
+  "Query",
+  "Mutation",
+  "Action",
+  "Count",
+  "First",
+  "Last",
+  "Sum",
+  "Avg",
+  "Min",
+  "Max",
+  "Filter",
+  "Sort",
+  "Round",
+  "Abs",
+  "Floor",
+  "Ceil",
+  "Each",
+  "Set",
+  "Reset",
+  "Run",
+  "ToAssistant",
+  "OpenUrl",
+];
+
+function errorsOf(
+  library: { toJSONSchema(): Parameters<typeof createParser>[0] },
+  text: string,
+  root = "Stack",
+) {
+  return createParser(library.toJSONSchema(), root).parse(text).meta.errors;
+}
+
+describe("uiLibrary", () => {
+  it("matches the spec library's 12 components: same keys, same order, same required", () => {
+    const defs = uiLibrary.toJSONSchema().$defs!;
+    for (const name of SPEC_COMPONENTS) {
+      const ours = defs[name] as { properties?: object; required?: string[] };
+      const spec = specLibrary.schema.$defs[name]!;
+      expect(Object.keys(ours.properties ?? {}), name).toEqual(Object.keys(spec.properties ?? {}));
+      expect(ours.required ?? [], name).toEqual(spec.required ?? []);
+    }
+  });
+
+  it("holds the spec's children union plus Slider, Toggle and Tabs", () => {
+    const defs = uiLibrary.toJSONSchema().$defs! as Record<string, any>;
+    const refs = (name: string) =>
+      (defs[name].properties.children.items.anyOf as { $ref: string }[]).map((r) =>
+        r.$ref.split("/").pop(),
+      );
+    for (const name of ["Stack", "Card", "Form"]) {
+      expect(refs(name)).toEqual([...SPEC_COMPONENTS, "Slider", "Toggle", "Tabs"]);
+    }
+  });
+
+  it("is unchanged by building threeLibrary", async () => {
+    const before = JSON.stringify(uiLibrary.toJSONSchema());
+    expect(threeLibrary.components.Figure).toBeDefined();
+    expect(JSON.stringify(uiLibrary.toJSONSchema())).toBe(before);
+    expect(uiLibrary.components.Figure).toBeUndefined();
+  });
+});
+
+describe("threeLibrary", () => {
+  const prompt = threeLibrary.prompt(promptOptions);
+
+  it("teaches both libraries", () => {
+    for (const s of ["Figure(", "Box(", "Paper(", "Node(", "Stack("]) expect(prompt).toContain(s);
+  });
+
+  it("uses no reserved name for a component or action", () => {
+    const names = [
+      ...Object.keys(threeLibrary.components),
+      ...Object.keys(threeLibrary.actions ?? {}),
+      ...Object.keys(sceneLibrary.components),
+    ];
+    for (const name of names) expect(RESERVED).not.toContain(name);
+  });
+
+  it("parses a Figure in a Stack, a Card, a Form and a tab", () => {
+    const fig = 'Figure("t", [Box([1,1,1])])';
+    for (const text of [
+      `root = Stack([${fig}])`,
+      `root = Stack([Card("c", [${fig}])])`,
+      `root = Stack([Form("f", [${fig}])])`,
+      `root = Stack([Tabs([{value: "a", label: "A", children: [${fig}]}])])`,
+    ]) {
+      expect(errorsOf(threeLibrary, text), text).toEqual([]);
+    }
+  });
+
+  it("parses Paper, Photo and Note in the UI, and sketch items in a Paper", () => {
+    const text = `root = Stack([p, Photo("a red bicycle"), Note("hi", [0, 0])])
+p = Paper("t", "h", [a, b, Arrow(a, b), Sketch("note", [10, 10]), Badge(1, [5, 5])])
+a = Node("A", [10, 10])
+b = Node("B", [200, 10])`;
+    expect(errorsOf(threeLibrary, text)).toEqual([]);
+  });
+
+  it("every worked example parses with no errors, and uses real materials", () => {
+    for (const example of promptOptions.examples!) {
+      const code = example.split("\n").slice(1).join("\n");
+      expect(errorsOf(threeLibrary, code), example.split("\n")[0]).toEqual([]);
+      for (const m of code.matchAll(/"((?:paint|glow|wire):#[0-9A-Fa-f]{6}|[a-z]+)"/g)) {
+        const spec = m[1]!;
+        // Only check strings in material position: presets are bare lowercase words.
+        if (/^(paint|glow|wire):/.test(spec)) expect(parseMaterial(spec), spec).toBeTruthy();
+      }
+    }
+  });
+
+  it("the prompt includes the scene rules and the examples", () => {
+    expect(prompt).toContain("y is up");
+    expect(prompt).toContain("Vec3 means [x, y, z]");
+    expect(prompt).toContain("Example — a sketch diagram");
+  });
+});
+
+describe("sceneLibrary", () => {
+  it("has Figure as its root and parts only inside Figure, Group and Repeat", () => {
+    expect(sceneLibrary.root).toBe("Figure");
+    const p = sceneLibrary.prompt();
+    expect(p).toMatch(/Figure\(title\?: string, children: \(Box \| Cyl/);
+    expect(p).toMatch(/Repeat\(part: Box \| Cyl/);
+    expect(p).toMatch(/Paper\(title\?: string, heading\?: string, children: \(Node \| Arrow/);
+  });
+
+  it("parses a nested Group with a Repeat", () => {
+    const text = `root = Figure("t", [g])
+g = Group([Box([1,1,1]), Repeat(pin, 4, {line: {step: [0.1, 0, 0]}}), Group([Sphere(0.2)])])
+pin = Cyl(0.02, 0.2)`;
+    expect(errorsOf(sceneLibrary, text, "Figure")).toEqual([]);
+  });
+});

@@ -20,11 +20,11 @@ import {
   readNumber,
   readSizeNumber,
   SIZE_MAX,
+  vec2Schema,
   vec3Schema,
 } from "./common";
 import { cylOptionsSchema, k, orientToAxis, partComponent } from "./primitives";
 
-const vec2Schema = z.tuple([z.number(), z.number()]);
 const COORD_MAX = SIZE_MAX;
 
 /** Keep the points that are arrays of `n` finite numbers; report whether any were dropped. */

@@ -21,7 +21,7 @@
  * Each part is a `THREE.Group` (the "root": position, rotation, scale from the program) holding
  * one `THREE.Mesh` (the shape; a Cyl turns it to its axis). The mesh may hold the outline hull.
  */
-import { action } from "@openuidev/lang-core";
+import { action, tagSchemaId } from "@openuidev/lang-core";
 import * as THREE from "three";
 import { z } from "zod/v4";
 import { tween } from "../../loop/tween";
@@ -35,6 +35,11 @@ import { attachOutline } from "../outline";
 
 /** A 3-number tuple, `[x, y, z]`. Invalid input becomes the default via `.catch`. */
 export const vec3Schema = z.tuple([z.number(), z.number(), z.number()]);
+/** A 2-number tuple, `[x, y]` (Paper units, sizes, profiles). */
+export const vec2Schema = z.tuple([z.number(), z.number()]);
+// Name them, so the prompt prints `at?: Vec3` rather than `any` (the prompt explains the names).
+tagSchemaId(vec3Schema, "Vec3");
+tagSchemaId(vec2Schema, "Vec2");
 
 /** The options every part accepts. */
 export const partOptionsSchema = z.object({

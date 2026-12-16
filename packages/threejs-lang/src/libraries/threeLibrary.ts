@@ -1,0 +1,48 @@
+/**
+ * threeLibrary: the default library, uiLibrary plus every scene and sketch component.
+ *
+ * Built with lang-core's `extend`, so uiLibrary itself is never changed:
+ *   - Figure, Paper, Photo and Note join the UI's content slots (Stack, Card and Form children),
+ *     so a page can mix cards, controls and 3D.
+ *   - Shapes, callouts and sketch items join with no slot: they only fit inside Figure, Group,
+ *     Repeat and Paper, whose own schemas (sceneLibrary.ts) already name them.
+ *   - Tabs is overridden: a tab's children are inside each item object, not a prop of Tabs, so
+ *     no slot can reach them. makeTabs builds a Tabs whose tabs take the widened union.
+ */
+import { createLibrary, type DefinedComponent } from "../library";
+import { Note } from "../scene/notes/Note";
+import { Photo } from "../sketch/Photo";
+import { makeTabs } from "../ui/Tabs";
+import { Figure, Paper, sceneComponents, sceneGroups } from "./sceneLibrary";
+import { unionOf } from "./slotted";
+import { uiContent, uiLibrary } from "./uiLibrary";
+
+const contentSlots = ["Stack.children", "Card.children", "Form.children"];
+const slottedIn: readonly DefinedComponent[] = [Figure, Paper, Photo, Note];
+
+const ThreeTabs = makeTabs(() => unionOf([...uiContent, ...slottedIn]));
+
+const extended = uiLibrary.extend({
+  components: {
+    add: sceneComponents.map((component) =>
+      slottedIn.includes(component) ? { component, slots: contentSlots } : component,
+    ),
+    override: [ThreeTabs],
+  },
+});
+
+/** The groups shown in threeLibrary's prompt: the UI's, then the scene's. */
+export const threeGroups = [...(uiLibrary.componentGroups ?? []), ...sceneGroups];
+
+/**
+ * `extend` keeps the base library's component groups, so the scene components would be listed
+ * under "Other" in the prompt. Re-create the library from the extended (already rebound)
+ * components, adding the scene's groups.
+ */
+export const threeLibrary = createLibrary({
+  components: Object.values(extended.components),
+  componentGroups: threeGroups,
+  actions: Object.values(extended.actions),
+  functions: Object.values(extended.functions),
+  root: extended.root,
+});

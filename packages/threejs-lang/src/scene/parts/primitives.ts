@@ -25,6 +25,7 @@ import {
   readSize,
   readSizeNumber,
   setGeometry,
+  vec2Schema,
   vec3Schema,
   warnInvalid,
   type PartInstance,
@@ -224,7 +225,6 @@ export const Torus = defineComponent({
 
 // ─── Plane ───
 
-const vec2Schema = z.tuple([z.number(), z.number()]);
 const planeProps = z.object({ size: vec2Schema.optional(), ...partTail });
 type PlaneProps = z.infer<typeof planeProps>;
 

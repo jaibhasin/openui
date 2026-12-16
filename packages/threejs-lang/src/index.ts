@@ -40,26 +40,32 @@ export type { ThreeRenderer, ThreeRendererOptions } from "./createRenderer";
 export { createNoopBackend, createWebGLBackend } from "./gpu/backend";
 export type { GpuBackend, ViewportRect } from "./gpu/backend";
 
+// ─── Libraries ───
+// The content components (Stack, Card, Form, Tabs, Figure, Group, Repeat, Paper) are exported
+// from here, with their exact child unions, rather than the loose versions in their modules.
+
+export { promptOptions } from "./libraries/promptOptions";
+export { Figure, Group, Paper, Repeat, sceneLibrary } from "./libraries/sceneLibrary";
+export { slotted } from "./libraries/slotted";
+export { threeLibrary } from "./libraries/threeLibrary";
+export { Card, Form, Stack, Tabs, uiLibrary } from "./libraries/uiLibrary";
+
 // ─── Scene ───
 
 export { Arrow3D } from "./scene/callouts/Arrow3D";
 export { Label } from "./scene/callouts/Label";
-export { Figure } from "./scene/Figure";
 export type { FigureHandle } from "./scene/Figure";
-export { Group } from "./scene/Group";
 export { Flow } from "./scene/motion/Flow";
 export { Badge } from "./scene/notes/Badge";
 export { Note } from "./scene/notes/Note";
-export { partOptionsSchema, vec3Schema } from "./scene/parts/common";
+export { partOptionsSchema, vec2Schema, vec3Schema } from "./scene/parts/common";
 export { Box, Cyl, Plane, Sphere, Torus } from "./scene/parts/primitives";
 export { Extrude, Lathe, Tube } from "./scene/parts/profiles";
-export { Repeat } from "./scene/Repeat";
 
 // ─── Sketch ───
 
 export { Arrow } from "./sketch/Arrow";
 export { Node } from "./sketch/Node";
-export { Paper } from "./sketch/Paper";
 export type { PaperHandle } from "./sketch/Paper";
 export { Photo } from "./sketch/Photo";
 export { Sketch } from "./sketch/Sketch";
@@ -68,15 +74,12 @@ export { wobble } from "./sketch/wobble";
 // ─── UI ───
 
 export { Button, CopyToClipboard } from "./ui/Button";
-export { Card } from "./ui/Card";
-export { Form } from "./ui/Form";
 export { Input } from "./ui/Input";
 export { Metric } from "./ui/Metric";
 export { Select, SelectItem } from "./ui/Select";
 export { Slider } from "./ui/Slider";
-export { Stack } from "./ui/Stack";
 export { Col, Table } from "./ui/Table";
-export { Tabs, makeTabs } from "./ui/Tabs";
+export { makeTabs } from "./ui/Tabs";
 export { Tag } from "./ui/Tag";
 export { Text } from "./ui/Text";
 export { Toggle } from "./ui/Toggle";

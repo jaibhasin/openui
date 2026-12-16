@@ -16,7 +16,7 @@ import { z } from "zod/v4";
 import { defineComponent, type ThreeComponent } from "../library";
 import { tween } from "../loop/tween";
 import type { RenderContext } from "../reconciler/context";
-import { readNumber, warnInvalid } from "../scene/parts/common";
+import { readNumber, vec2Schema, warnInvalid } from "../scene/parts/common";
 import type { PaperBox, PaperHandle } from "./Paper";
 import { roundedRectPoints, wobble, type Point } from "./wobble";
 
@@ -25,7 +25,7 @@ export const SVG_NS = "http://www.w3.org/2000/svg";
 // ─── Shared schema pieces and lenient readers ───
 
 /** A Paper point `[x, y]`. */
-export const vec2Schema = z.tuple([z.number(), z.number()]);
+export { vec2Schema };
 
 export const TONES = ["sky", "mint", "peach", "lilac", "lemon", "ink"] as const;
 export type Tone = (typeof TONES)[number];
