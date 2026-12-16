@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>threejs-lang showcase</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <strong>threejs-lang</strong>
+      <label>Scene <select id="scene"></select></label>
+      <button id="replay">Replay</button>
+      <label
+        >Speed
+        <select id="speed">
+          <option value="1">1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+        </select>
+      </label>
+      <span id="badge" class="badge"></span>
+    </header>
+    <main class="layout">
+      <section id="stage" class="stage"></section>
+      <aside class="side">
+        <h3>Prompt</h3>
+        <p id="prompt" class="prompt"></p>
+        <h3>Stream</h3>
+        <pre id="raw" class="raw"></pre>
+      </aside>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

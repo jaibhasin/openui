@@ -2,6 +2,7 @@ packages:
   - "packages/*"
   - "packages/libraries/*"
   - "docs/"
+  - "examples/threejs-showcase"
   - "!templates/**"
 
 # Centralized dependency versions shared across packages.
