@@ -64,3 +64,13 @@ export type { PaperHandle } from "./sketch/Paper";
 export { Photo } from "./sketch/Photo";
 export { Sketch } from "./sketch/Sketch";
 export { wobble } from "./sketch/wobble";
+
+// ─── UI ───
+
+export { Button, CopyToClipboard } from "./ui/Button";
+export { Card } from "./ui/Card";
+export { Metric } from "./ui/Metric";
+export { Stack } from "./ui/Stack";
+export { Col, Table } from "./ui/Table";
+export { Tag } from "./ui/Tag";
+export { Text } from "./ui/Text";

@@ -1,1 +1,334 @@
-/* UI library styles (Stack, Card, Button, Form, inputs…). Classes are prefixed oui3-. */
+/*
+ * UI library styles: Stack, Card, Text, Tag, Metric, Button, Table, Form, Input, Select,
+ * Slider, Toggle and Tabs (src/ui/*.ts). Injected after theme.css by injectTheme.ts.
+ *
+ * The look is Clicky's: warm grid paper, the hand-drawn font, soft pastels and 1.5px ink
+ * borders. Only theme variables from theme.css are used, so a host re-themes everything by
+ * overriding them on `.openui-three-root`. Classes are prefixed `oui3-`; every control also
+ * carries `oui3-interactive`, which theme.css makes click-through while the reply streams.
+ */
+
+/* ── Layout: Stack ── */
+.oui3-stack {
+  display: flex;
+  gap: var(--oui3-gap);
+  min-width: 0;
+}
+.oui3-stack--column {
+  flex-direction: column;
+}
+.oui3-stack--row {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+}
+.oui3-stack--row > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* ── Card ── */
+.oui3-card {
+  border: 1.5px solid var(--oui3-ink);
+  border-radius: var(--oui3-radius);
+  box-shadow: var(--oui3-shadow);
+  padding: var(--oui3-gap);
+  display: flex;
+  flex-direction: column;
+  gap: var(--oui3-gap);
+  min-width: 0;
+}
+.oui3-card-title {
+  margin: 0;
+  font-family: var(--oui3-font-hand);
+  font-size: 20px;
+  font-weight: normal;
+  line-height: 1.2;
+}
+.oui3-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--oui3-gap);
+}
+.oui3-card-body:empty {
+  display: none;
+}
+
+/* ── Text, Tag, Metric ── */
+.oui3-text {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.oui3-text--heading {
+  font-size: 24px;
+  line-height: 1.2;
+}
+.oui3-tag {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 0 10px;
+  border: 1.5px solid var(--oui3-ink);
+  border-radius: 999px;
+  font-size: 14px;
+  line-height: 1.6;
+  background: var(--oui3-paper);
+}
+.oui3-tag--green {
+  background: color-mix(in srgb, var(--oui3-mint) 45%, var(--oui3-paper));
+}
+.oui3-tag--red {
+  background: color-mix(in srgb, var(--oui3-red) 35%, var(--oui3-paper));
+}
+.oui3-tag--gray {
+  color: var(--oui3-ink-soft);
+}
+.oui3-metric {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 14px;
+  border: 1.5px solid var(--oui3-ink);
+  border-radius: var(--oui3-radius);
+  background: color-mix(in srgb, var(--oui3-lemon) 25%, var(--oui3-paper));
+}
+.oui3-metric-label {
+  color: var(--oui3-ink-soft);
+  font-size: 14px;
+}
+.oui3-metric-value {
+  font-size: 28px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Buttons ── */
+.oui3-button-group {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 6px;
+}
+.oui3-button {
+  font: inherit;
+  color: var(--oui3-ink);
+  padding: 4px 16px;
+  border: 1.5px solid var(--oui3-ink);
+  border-radius: var(--oui3-radius);
+  background: color-mix(in srgb, var(--oui3-sky) 45%, var(--oui3-paper));
+  box-shadow: 0 2px 0 var(--oui3-ink);
+  cursor: pointer;
+  transition:
+    transform 80ms ease-out,
+    box-shadow 80ms ease-out;
+}
+.oui3-button--secondary {
+  background: var(--oui3-paper);
+}
+.oui3-button--icon {
+  padding: 4px 10px;
+}
+.oui3-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--oui3-sky) 65%, var(--oui3-paper));
+}
+.oui3-button--secondary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--oui3-lemon) 35%, var(--oui3-paper));
+}
+.oui3-button:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 0 0 var(--oui3-ink);
+}
+.oui3-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.oui3-button:focus-visible,
+.oui3-input:focus-visible,
+.oui3-select:focus-visible,
+.oui3-slider:focus-visible,
+.oui3-tab:focus-visible,
+.oui3-toggle-input:focus-visible ~ .oui3-toggle-track {
+  outline: 2px dashed var(--oui3-ink);
+  outline-offset: 2px;
+}
+
+/* ── Table ── */
+.oui3-table-wrap {
+  overflow-x: auto;
+  border: 1.5px solid var(--oui3-ink);
+  border-radius: var(--oui3-radius);
+  background: var(--oui3-paper);
+}
+.oui3-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.oui3-table th,
+.oui3-table td {
+  padding: 4px 12px;
+  text-align: left;
+  vertical-align: top;
+}
+.oui3-table th {
+  font-weight: normal;
+  border-bottom: 1.5px solid var(--oui3-ink);
+  background: color-mix(in srgb, var(--oui3-lilac) 25%, var(--oui3-paper));
+}
+.oui3-table tbody tr + tr td {
+  border-top: 1px dashed color-mix(in srgb, var(--oui3-ink) 30%, transparent);
+}
+
+/* ── Form and fields ── */
+.oui3-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--oui3-gap);
+  margin: 0;
+}
+.oui3-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.oui3-field-label {
+  color: var(--oui3-ink-soft);
+  font-size: 15px;
+}
+.oui3-input,
+.oui3-select {
+  font: inherit;
+  color: var(--oui3-ink);
+  width: 100%;
+  padding: 4px 10px;
+  border: 1.5px solid var(--oui3-ink);
+  border-radius: var(--oui3-radius);
+  background: var(--oui3-paper);
+}
+.oui3-input::placeholder {
+  color: var(--oui3-ink-soft);
+}
+.oui3-input:disabled,
+.oui3-select:disabled,
+.oui3-slider:disabled,
+.oui3-toggle-input:disabled ~ .oui3-toggle-track,
+.oui3-tab:disabled {
+  opacity: 0.55;
+}
+.oui3-invalid {
+  border-color: var(--oui3-red);
+  background: color-mix(in srgb, var(--oui3-red) 10%, var(--oui3-paper));
+}
+.oui3-field-error {
+  display: block;
+  color: var(--oui3-red);
+  font-size: 14px;
+}
+.oui3-field-error[hidden] {
+  display: none;
+}
+
+/* Slider: the range, then its current value. */
+.oui3-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.oui3-slider {
+  flex: 1;
+  accent-color: var(--oui3-sky);
+}
+.oui3-slider-value {
+  min-width: 3ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Toggle: a hidden checkbox driving a drawn switch. */
+.oui3-toggle {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.oui3-toggle-input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.oui3-toggle-track {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 22px;
+  border: 1.5px solid var(--oui3-ink);
+  border-radius: 999px;
+  background: var(--oui3-paper);
+  transition: background 120ms ease-out;
+}
+.oui3-toggle-track::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1.5px solid var(--oui3-ink);
+  background: var(--oui3-paper);
+  transition: transform 120ms ease-out;
+}
+.oui3-toggle-input:checked ~ .oui3-toggle-track {
+  background: var(--oui3-mint);
+}
+.oui3-toggle-input:checked ~ .oui3-toggle-track::after {
+  transform: translateX(18px);
+}
+.oui3-toggle .oui3-field-label {
+  color: var(--oui3-ink);
+}
+
+/* ── Tabs ── */
+.oui3-tabs {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.oui3-tab-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-left: 8px;
+}
+.oui3-tab {
+  font: inherit;
+  color: var(--oui3-ink-soft);
+  padding: 2px 14px;
+  border: 1.5px solid var(--oui3-ink);
+  border-bottom: none;
+  border-radius: var(--oui3-radius) var(--oui3-radius) 0 0;
+  background: color-mix(in srgb, var(--oui3-ink) 6%, var(--oui3-paper));
+  cursor: pointer;
+}
+.oui3-tab--active {
+  color: var(--oui3-ink);
+  background: var(--oui3-paper);
+  position: relative;
+  top: 1.5px;
+}
+.oui3-tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--oui3-gap);
+  padding: var(--oui3-gap);
+  border: 1.5px solid var(--oui3-ink);
+  border-radius: var(--oui3-radius);
+  background: var(--oui3-paper);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oui3-button,
+  .oui3-toggle-track,
+  .oui3-toggle-track::after {
+    transition: none;
+  }
+}
