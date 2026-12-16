@@ -47,6 +47,8 @@ export { Arrow3D } from "./scene/callouts/Arrow3D";
 export { Flow } from "./scene/motion/Flow";
 export { Figure } from "./scene/Figure";
 export type { FigureHandle } from "./scene/Figure";
+export { Badge } from "./scene/notes/Badge";
+export { Note } from "./scene/notes/Note";
 export { Group } from "./scene/Group";
 export { partOptionsSchema, vec3Schema } from "./scene/parts/common";
 export { Box, Cyl, Plane, Sphere, Torus } from "./scene/parts/primitives";
