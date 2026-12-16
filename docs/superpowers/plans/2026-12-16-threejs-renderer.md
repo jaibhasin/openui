@@ -6,7 +6,7 @@
 
 **Architecture:**
 - `createRenderer(container, options)` wraps lang-core's `createRendererRuntime`.
-- On every `update(text, isStreaming)` it reconciles the evaluated `ElementNode` tree against mounted component instances keyed by `componentId`. Parts are created once and updated in place, never rebuilt per chunk.
+- On every `update(text, isStreaming)` it reconciles the evaluated `ElementNode` tree against mounted component instances keyed by `componentId` within each parent, with an occurrence suffix for repeats (`@Each` copies share one id). Parts are created once and updated in place, never rebuilt per chunk.
 - Each component is an imperative `{ kind, create, update, dispose }` object, in one of three layers:
   - `object3d`, in a Figure's scene
   - `html`, in the CSS layout or a Figure's CSS2D overlay
@@ -85,6 +85,7 @@ packages/threejs-lang/
       Figure.ts                 Figure component (scene, camera, lights, env, CSS2D, orbit)
       autoFrame.ts              bounding-box camera fit with easing
       materials.ts              preset parsing + cache
+      outline.ts                ink outline (inverted hull) shared by every part
       geometryCache.ts          keyed geometry reuse
       parts/common.ts           shared part schema pieces, options parsing, transforms, onClick
       parts/primitives.ts       Box, Cyl, Sphere, Torus, Plane
@@ -228,7 +229,7 @@ function createRenderer(container: HTMLElement, options: ThreeRendererOptions): 
   interface ViewportRect { x: number; y: number; width: number; height: number } // CSS px, page-relative
   function createWebGLBackend(): GpuBackend;   // WebGLRenderer({antialias, alpha:true}), sRGB, ACES tone mapping
   function createNoopBackend(): GpuBackend & { calls: { renderViewport: number; dispose: number } };
-  function acquireSharedRenderer(gpu?: GpuBackend): SharedRenderer;   // refcount++
+  function acquireSharedRenderer(gpu?: GpuBackend, raf = requestAnimationFrame): SharedRenderer;   // refcount++; tests pass a fake raf
   interface SharedRenderer {
     register(view: ViewportEntry): () => void;   // returns unregister
     requestFrame(): void;
@@ -236,11 +237,20 @@ function createRenderer(container: HTMLElement, options: ThreeRendererOptions): 
   }
   interface ViewportEntry { element: HTMLElement; scene: THREE.Scene; camera: THREE.Camera; visible: boolean }
   ```
-- **The canvas:** one fixed-position, full-viewport canvas appended to `document.body`, with `pointer-events: none`.
+- **The canvas:** one fixed-position, full-viewport canvas appended to `document.body`, with `pointer-events: none` and `z-index: var(--oui3-canvas-z, 10)`. It is transparent everywhere except inside Figure viewports.
+  - **Layering:** each Figure's CSS2D label layer gets `z-index: calc(var(--oui3-canvas-z, 10) + 1)`, so labels and notes draw above the 3D (Task 9 does this).
+  - Known limit, to note in the README: a popup (for example a Select dropdown) that opens over a Figure is drawn under that Figure's 3D.
+- **Redraw on movement.** The frame loop idles, but the canvas is fixed, so a page scroll would leave the 3D behind its Figure box. While at least one entry is registered, listen for:
+  - `scroll` on `window` with `{ capture: true, passive: true }`, which also catches nested scroll containers
+  - `resize` on `window`
+  - a `ResizeObserver` on each registered element
+  Each calls `requestFrame()`. Several events in one frame coalesce into one `raf`. Remove every listener when the last entry unregisters.
 - **Each frame:**
   - Read every registered entry's `element.getBoundingClientRect()`.
   - Skip entries that are invisible or zero-size. An `IntersectionObserver` sets `visible`; where IO is missing (jsdom), treat entries as visible.
+  - **Clip** the rect to the nearest scrollable ancestor's client rect (`overflow` auto, scroll or hidden), found once at `register`. A Figure scrolled half out of a panel then never paints over the panel's edge. Skip the entry if the clipped rect is empty.
   - Call `renderViewport` for the rest.
+  - The 3D can trail a scroll by one frame. That is the accepted cost of one shared canvas.
 
 **Steps:**
 - [ ] Write the tests (noop backend):
@@ -249,6 +259,10 @@ function createRenderer(container: HTMLElement, options: ThreeRendererOptions): 
   - After `register` of two entries and one frame, `calls.renderViewport === 2`.
   - A zero-size entry is skipped.
   - Calling `unregister` stops its renders.
+  - `scroll redraws`: with nothing animating, dispatching `scroll` on a nested `div` (not `window`) schedules exactly one fake `raf`; running it calls `renderViewport` once per entry. Three scroll events before the frame still give one `raf`.
+  - `resize redraws`: a `window` `resize` schedules one frame.
+  - `listeners removed`: after the last `unregister`, a `scroll` schedules nothing.
+  - `clipped to scroll parent`: an entry whose rect is `{ y: -50, height: 200 }` inside a scroll parent at `{ y: 0, height: 400 }` renders with `{ y: 0, height: 150 }`. One fully outside it isn't rendered.
 - [ ] Run. Expect FAIL. Implement. Run. Expect PASS.
 - [ ] Commit: `feat(threejs-lang): add shared ref-counted WebGL renderer`
 
@@ -299,11 +313,19 @@ function createRenderer(container: HTMLElement, options: ThreeRendererOptions): 
     dispose(): void;                                            // dispose every instance
     instanceCount(): number;                                    // test hook
   }
-  interface PartRegistry { get(id: string): THREE.Object3D | undefined; subscribe(fn: () => void): () => void }
+  interface PartRegistry {
+    get(id: string): THREE.Object3D | undefined;
+    set(id: string, obj: THREE.Object3D | undefined): void;   // the reconciler sets entries; Repeat (Task 15) points its part at a clone
+    subscribe(fn: () => void): () => void;
+  }
   ```
 
 **Rules** (these are the decisions; the body is the implementer's):
-- **Key** = `componentId`. Fallback, for nodes without one: parent key + `/` + child index.
+- **Flatten first.** A children value may hold nested arrays. `@Each` returns an array, so `Figure("t", [pins])` gives `[[Box, Box, Box, Box]]`. Flatten recursively, keeping source order, before keying. This matches how vue-lang's `renderDeep` walks nested arrays.
+- **Key**, scoped to the parent instance (each instance keeps its own child map):
+  - The base key is `componentId`. For nodes without one, it is `"#" + index` within the flattened list.
+  - `componentId` alone is **not unique**. In lang-core, `@Each` evaluates the template once per item, and every copy keeps the template's `componentId` (`substituteRef` copies node fields, `evaluator.ts:566`). A statement referenced twice in one parent repeats too.
+  - So count occurrences per base key in this pass: the key is `base + "#" + n`, giving `pins.1#0`, `pins.1#1`, …. The first occurrence is `#0` too, so adding a copy never renames an earlier one.
 - **Same key, same `typeName`:** call `update(instance, props, ctx, prevProps)` unless `rendersSame(prevProps, props)`. On a skip, don't call `update`, but still recurse into children, because a child may have changed.
 - **Same key, different `typeName`:** dispose the old instance and create a new one.
 - **New key:** `create`, then attach to the host for its layer, then `update` once with the full props.
@@ -331,6 +353,8 @@ function createRenderer(container: HTMLElement, options: ThreeRendererOptions): 
   - `type change at same key replaces instance`: `create` is called for the new type, and `dispose` for the old.
   - `removed key is disposed`: drop a child, and `dispose` is called once.
   - `sibling order follows source order`.
+  - `nested arrays are flattened`: a `List` whose children are `[[a, b], c]` renders 3 children in order a, b, c.
+  - `repeated componentId gets distinct instances`: 4 children that all carry `componentId: "pins.1"` (what `@Each` produces) create 4 instances. Growing to 5 creates exactly 1 more and keeps the first 4 DOM nodes `===` the earlier ones. Shrinking to 3 disposes exactly 1, the last.
   - `unresolved child renders nothing`: a children array containing `null` or a string ref.
   - `object3d outside a Figure is skipped with one warning`.
   - `html child of an object3d host is wrapped in a CSS2DObject`. Use a stub object3d container component and a stub `figure.css2d`.
@@ -441,7 +465,7 @@ function createRenderer(container: HTMLElement, options: ThreeRendererOptions): 
 - Consumes: Tasks 3, 4, 5 and 8.
 - Produces:
   - The component `Figure`: `kind: "html"`, `childHost` returns `{ layer: "object3d", parent: figure.root }`.
-  - Props, in order: `title: string?`, `children: array`, `options: { tilt?: number /*deg about x*/, spin?: number /*rev per 10s*/, height?: number /*CSS px, default 360*/, background?: string }?`
+  - Props, in order: `title: string?`, `children: array`, `options: { tilt?: number /*deg about x*/, spin?: number /*rev per 10s*/, height?: number /*CSS px, default 360*/, background?: string, outline?: boolean /*ink outline on parts, default true*/ }?`
   - ```ts
     interface FigureHandle {
       scene: THREE.Scene; camera: THREE.PerspectiveCamera; root: THREE.Group;
@@ -449,12 +473,14 @@ function createRenderer(container: HTMLElement, options: ThreeRendererOptions): 
       element: HTMLElement;               // the viewport box
       boundsChanged(): void;              // parts call this after geometry/transform change
       sideOf(worldPoint: THREE.Vector3): "left" | "right";   // for Label placement
+      outline: { enabled: boolean; material: THREE.ShaderMaterial };  // one ink material per Figure (Task 10)
     }
     function fitCamera(camera: THREE.PerspectiveCamera, box: THREE.Box3, aspect: number, margin = 1.25): { position: THREE.Vector3; target: THREE.Vector3 };
     ```
 - **Layout of a Figure:**
   - An HTML block: a title bar in the paper style, plus a viewport `div`.
-  - The viewport registers with the shared renderer. The Figure's `CSS2DRenderer` DOM element is layered over the viewport.
+  - The viewport registers with the shared renderer. The Figure's `CSS2DRenderer` DOM element is layered over the viewport, with `z-index: calc(var(--oui3-canvas-z, 10) + 1)` so labels draw above the shared canvas (Task 3).
+  - The viewport box itself has a transparent background, so whatever is behind the Figure (the paper, a Card) shows through the canvas. If the Figure's `background` option is set, use it as `scene.background`, which three.js fills only inside the scissored viewport.
   - The child context sets `figure` to this handle.
 - **Lights:** `RoomEnvironment` env map, plus one key directional light and one soft fill.
 - **Auto-frame:** on `boundsChanged`, compute `Box3.setFromObject(root)` and tween the camera to `fitCamera(...)` over 400 ms. Never jump, except on the first fit.
@@ -469,14 +495,15 @@ function createRenderer(container: HTMLElement, options: ThreeRendererOptions): 
   - Children mount under `handle.root`.
   - Review Focus 4: a zero-size viewport leaves `camera.aspect` finite, and after a resize to 400×200, `camera.aspect === 2`.
   - Orbit is disabled while streaming and enabled after `update(text, false)`.
+  - The CSS2D layer's computed `z-index` is above the canvas's.
 - [ ] Run. Expect FAIL. Implement. Run. Expect PASS.
 - [ ] Commit: `feat(threejs-lang): add Figure with shared viewport and auto-framing`
 
-### Task 10: Part base, `Box` and `Cyl`
+### Task 10: Part base, ink outline, `Box` and `Cyl`
 
 **Files:**
-- Create: `src/scene/parts/common.ts`, `src/scene/parts/primitives.ts` (Box and Cyl now, more in Task 14)
-- Test: `src/__tests__/primitives.test.ts`
+- Create: `src/scene/parts/common.ts`, `src/scene/outline.ts`, `src/scene/parts/primitives.ts` (Box and Cyl now, more in Task 14)
+- Test: `src/__tests__/primitives.test.ts`, `src/__tests__/outline.test.ts`
 
 **Interfaces:**
 - Consumes: Tasks 4, 8 and 9.
@@ -489,16 +516,36 @@ function createRenderer(container: HTMLElement, options: ThreeRendererOptions): 
 - **Box** props: `size: vec3 = [1,1,1]`, `at: vec3?`, `mat: string?`, `options: partOptions?`, `onClick: ActionExpression?`. With `bevel > 0` it uses `RoundedBoxGeometry(w,h,d,segments 4, radius = min(bevel, min(w,h,d)/2))`.
 - **Cyl** props: `r: number = 0.5`, `h: number = 1`, `at`, `mat`, `options` (extra keys: `axis: "x"|"y"|"z" = "y"`, `rTop?: number` for cones, `segments?: number = 48`), `onClick`.
 - The geometry key includes every geometry-shaping value. A changed size releases the old key and gets the new one; the mesh is the same and only its `geometry` is swapped.
+- **Ink outline** (§5.5, the user's decision; `src/scene/outline.ts`):
+  ```ts
+  function createOutlineMaterial(color: string): THREE.ShaderMaterial; // side: BackSide; vertex shader pushes position along normal by uniform uWidth
+  function attachOutline(mesh: THREE.Mesh, geometryKey: string, ctx: RenderContext): THREE.Mesh | null; // null when outlines don't apply
+  function setOutlineWidth(material: THREE.ShaderMaterial, figureRadius: number): void; // uWidth = 0.006 × radius
+  ```
+  - **How it works (inverted hull):** a second mesh, a child of the part, drawn with back faces only and pushed slightly outward. Only its rim shows around the part, which reads as an ink line.
+  - **Smoothed normals.** Hard-edged geometry (a plain `Box`) has split normals at the corners, so a pushed hull cracks open there. The outline uses its own copy of the geometry with only `position` kept, merged with `mergeVertices`, then `computeVertexNormals()`. Get it from the geometry cache under `"outline:" + geometryKey`, so it's shared and released with the part's geometry.
+  - **Width** is in world units relative to the Figure, so it looks the same at any object size. The Figure calls `setOutlineWidth` on each auto-frame.
+  - **Colour:** `--oui3-ink`, read once per Figure from computed style.
+  - **Skipped** when `figure.outline.enabled` is false, when the part has `options.outline === false`, for `glass`, `glow:` and `wire:` materials, and when `opacity < 1`.
+  - The outline mesh's `raycast` is a no-op, so clicks hit the part, not the hull. It stays hidden until the part's enter animation finishes, so it doesn't pop in ahead of the fade.
+  - Add `outline?: boolean` to `partOptionsSchema`.
 
 **Steps:**
 - [ ] Write the tests (Figure with noop backend):
-  - `Box([1.75, 3.55, 0.16], [0,0,0], "alu", { bevel: 0.08 })` creates one mesh with a `RoundedBoxGeometry` and the `alu` material.
+  - `Box([1.75, 3.55, 0.16], [0,0,0], "alu", { bevel: 0.08 })` creates one part mesh (plus its outline child, tested in `outline.test.ts`) with a `RoundedBoxGeometry` and the `alu` material.
   - Streaming the same line in 3 chunks keeps the same `Mesh` instance (uuid equal).
   - `Cyl(0.16, 0.06, [0,0,0], "glass", { axis: "z" })` is rotated so its axis is z: the mesh's world up vector maps to +z within 1e-6.
   - `onClick` with `@Set($sel, "chip")`: simulate a `pointerup` on the viewport with the raycaster stubbed to hit the mesh, and `$sel` becomes `"chip"`. While streaming, nothing happens.
   - Review Focus 1: `Box("big")`, `Box([-1, NaN, 2])` and `Box([1e9,1,1])` render with default or clamped sizes (`0.001..1000`), with one `console.warn` naming `Box`, and no throw.
+  - `outline.test.ts`:
+    - An `alu` Box has exactly one child mesh whose material is the Figure's outline material, with `side === THREE.BackSide`.
+    - The outline geometry of a plain `Box` (no bevel) has no duplicate positions, which proves the merge ran.
+    - A `glass` Box, a `glow:#5E8DB5` Box, a Box with `{ outline: false }`, and any Box in a Figure with `{ outline: false }` each have no outline child.
+    - A raycast that hits the outline's area returns the part, never the outline mesh.
+    - Two Boxes with the same size share one outline geometry. Disposing both releases it.
+    - After auto-framing a scene of radius 2, `uWidth` is `0.012`.
 - [ ] Run. Expect FAIL. Implement. Run. Expect PASS.
-- [ ] Commit: `feat(threejs-lang): add part base with Box and Cyl`
+- [ ] Commit twice: `feat(threejs-lang): add part base with Box and Cyl`, then `feat(threejs-lang): add ink outline to opaque parts`
 
 ### Task 11: `Group` with spin and explode
 
@@ -593,7 +640,7 @@ function createRenderer(container: HTMLElement, options: ThreeRendererOptions): 
 
 **Steps:**
 - [ ] Write the tests:
-  - For each shape, one mesh with the expected geometry class, and the same mesh kept across chunks.
+  - For each shape, one part mesh (outline children aside) with the expected geometry class, and the same mesh kept across chunks.
   - `Tube([[0,0,0]])` and `Extrude([[0,0],[1,0]])` render nothing and warn once.
   - A `Lathe` profile streaming in point by point updates the geometry in place (same Mesh).
 - [ ] Run. Expect FAIL. Implement. Run. Expect PASS.
@@ -607,14 +654,21 @@ function createRenderer(container: HTMLElement, options: ThreeRendererOptions): 
 
 **Interfaces:**
 - Produces: **Repeat** props: `part: one part element`, `count: number`, `layout: { ring?: { radius: number; axis?: "x"|"y"|"z" }, line?: { step: vec3 } }`, `at`, `options: partOptions & { spin?, explode? }`.
-  - It builds `count` clones of the part's mounted Object3D.
-  - Clones share geometry and material, so nothing is copied.
+  - **The part arrives as a prop, not a mounted child.** In `Repeat(blade, 12, …)`, `blade` is the evaluated ElementNode in `props.part`. Nothing has mounted it yet. So `Repeat` mounts it itself:
+    - On create, make a **template host**: a `THREE.Group` that is never added to the scene.
+    - On every create and update, call `ctx.mountChildren(props.part, { layer: "object3d", parent: templateHost })`. The reconciler then owns the template part as usual: it's created once and updated in place while it streams, with no enter animation (the template is never visible).
+    - Clone from the template's single child, and rebuild the clones whenever the template changed. Clones are cheap: they share geometry and material, so nothing is copied.
   - With `ring`, each clone faces outward (rotated by i·360/count about the axis). The template's own transform is applied first.
+  - **Registry:** after each rebuild, call `ctx.parts.set(id, firstClone)` for the part's statementId and componentId, so the entry points at the **first clone**, not the hidden template. A `Label(blade, …)` then points at something visible.
+  - On dispose, `mountChildren(null, templateHost)` disposes the template part, then the clones are removed.
 
 **Steps:**
 - [ ] Write the tests:
   - `Repeat(blade, 12, { ring: { radius: 1 } })` gives 12 children at radius 1, evenly spaced (angles 30° apart, ±1e-6), all sharing one geometry instance.
   - Changing count 12 → 8 disposes 4 clones without touching the geometry.
+  - `template is not in the scene`: no object under the Figure's root is the template part itself, only clones (12 part meshes, not 13; outline children aside).
+  - `template streams in place`: `blade = Box([0.1, 0.6, 0.02], …)` arriving in 3 chunks creates the template part once, and the clones follow the final size.
+  - `Label targets a clone`: `Label(blade, "blade")` is visible and anchored to the first clone.
   - Review Focus 1: count `100000` is clamped to 256 with one warning, `0` or `"x"` renders nothing.
 - [ ] Run. Expect FAIL. Implement. Run. Expect PASS.
 - [ ] Commit: `feat(threejs-lang): add Repeat for ring and line copies`
@@ -761,14 +815,16 @@ function createRenderer(container: HTMLElement, options: ThreeRendererOptions): 
   - **Slider** props: `name: string`, `min: number = 0`, `max: number = 1`, `step: number = 0.01`, `value: $binding<number>?`, `label: string?`
   - **Toggle** props: `name: string`, `label: string`, `value: $binding<boolean>?`
   - **Tabs** props: `items: { value: string; label: string; children: array }[]`, `value: $binding<string>?`. Only the active tab's children are mounted; switching tabs mounts the new ones and disposes the old.
-  - Mark the binding props reactive the way lang-core expects (`markReactive`). Check how `library.json` marks `Input.value` and match it, so the prompt prints `$binding<…>`.
+    - Export a factory `makeTabs(childUnion: z.ZodType): DefinedComponent`, plus `Tabs = makeTabs(<the Stack children union>)`. A tab's children sit inside each item object, so `extend` slots can't reach them. Task 22 overrides `Tabs` with a wider union instead.
+  - **Binding props:** wrap them with `reactive(...)`, imported from `@openuidev/lang-core/runtime`, the way vue-lang's test library does (`value: reactive(z.string().optional())`). Don't call `markReactive` directly. The prompt then prints `$binding<…>`.
+- **Prop order check:** `Input` is `name, placeholder, value, rules` in `library.json`. There is **no `type` prop**. `Form` is `name, children`.
 - **Validation rules** (§5.7): `required`, `email`, `url`, `numeric`, `minLength`, `maxLength`, `min`, `max`, `pattern`.
   - A submit Button inside a Form is blocked until every field passes.
   - Messages show under each field after blur or after a submit attempt.
 
 **Steps:**
 - [ ] Write the tests:
-  - `$q = ""` with `Input("q", "Search", "text", null, $q)`: typing "abc" sets `$q` to "abc", and a Text showing `$q` updates.
+  - `$q = ""` with `Input("q", "Search", $q)`: typing "abc" sets `$q` to "abc", and a Text showing `$q` updates.
   - A Form whose `email` Input has `{ required: true, email: true }`: submitting while empty shows a message and fires no action. After "a@b.co", the action fires with the form values.
   - `Slider("e", 0, 1, 0.01, $explode)` driving `Group(parts, [0,0,0], { explode: $explode })`: setting the slider to 0.5 moves the children (integration with Task 11).
   - Toggle flips its bound boolean.
@@ -788,7 +844,20 @@ function createRenderer(container: HTMLElement, options: ThreeRendererOptions): 
 - Produces:
   - `uiLibrary`: the 12 spec components plus Slider, Toggle and Tabs, `root: "Stack"`. Its component children unions are exactly those in `library.json` plus the three new ones.
   - `sceneLibrary`: every scene and sketch component, `root: "Figure"`.
-  - `threeLibrary = uiLibrary.extend({ add: [...] })`, with each scene top-level component (`Figure`, `Paper`, `Photo`, `Note`) given slots `["Stack.children", "Card.children"]`. Parts only go into `Figure.children`, `Group.children` and `Repeat.part`; sketch items only into `Paper.children`.
+  - `threeLibrary`, built with lang-core's real `extend` shape (`library.ts`, `LibraryExtension`):
+    ```ts
+    uiLibrary.extend({
+      components: {
+        add: [
+          { component: Figure, slots: ["Stack.children", "Card.children", "Form.children"] },
+          // …the same for Paper, Photo and Note; parts and sketch items are added with no slots
+        ],
+        override: [makeTabs(/* the Stack children union, widened with Figure | Paper | Photo | Note */)],
+      },
+    })
+    ```
+    - Parts only go into `Figure.children`, `Group.children` and `Repeat.part`; sketch items only into `Paper.children`.
+    - `Tabs` needs the `override`, because a slot names a prop (`Parent.prop`) and a tab's children are inside each item object, not a prop of `Tabs`.
   - `promptOptions`: library-level guidance plus 3 short worked examples (a 3D object, a sketch diagram, mixed UI + 3D). Pass them to `.prompt(promptOptions)`. Check `PromptOptions` in lang-core for the exact field names.
   - Guidance must teach: y is up, the object is centred at the origin, 1 unit ≈ the object's natural size, essentials first then one options object, use `Group`/`Repeat` for repeated parts, label the 3–5 parts that matter, and prefer `paint:#hex` for coloured parts.
   - Each component's `description` is one sentence saying when to use it.
@@ -798,6 +867,8 @@ function createRenderer(container: HTMLElement, options: ThreeRendererOptions): 
   - `uiLibrary.toJSONSchema().$defs` has, for each of the 12 spec components, the same property keys **in the same order** and the same `required` as `spec/fixtures/1.0/library.json` `$defs`.
   - `threeLibrary.prompt(promptOptions)` contains `Figure(`, `Box(`, `Paper(`, `Node(`, `Stack(`, and no component name that collides with the reserved names in language.md §1.3.
   - Parsing `root = Stack([Figure("t", [Box([1,1,1])])])` with `threeLibrary` gives no errors.
+  - Parsing a `Figure` inside a `Form`, a `Card`, and one tab of a `Tabs` gives no errors in each case.
+  - `uiLibrary` itself is unchanged by `extend`: its `toJSONSchema()` is the same before and after `threeLibrary` is built.
 - [ ] Run. Expect FAIL. Implement. Run. Expect PASS.
 - [ ] Commit: `feat(threejs-lang): assemble ui, scene and three libraries`
 
@@ -826,7 +897,7 @@ function createRenderer(container: HTMLElement, options: ThreeRendererOptions): 
   - Render the iPhone-like program, then apply the patch `chip = Box([0.43,0.44,0.08], [0.46,0.52,0.2], "gold")`. Only the chip mesh's material changes: every other mesh keeps its uuid and no `create` is called.
   - A `Query("part_specs", {}, { rows: [] })` feeding a `Metric` shows the default, then the data after the fake tool resolves.
   - A `Mutation` run by a Button through `Action([@Run(m), @Set($saved, true)])` gives `$saved === true` after success.
-  - `@Each`: `pins = @Each([0,1,2,3], "i", Box([0.05,0.2,0.05], [i * 0.1, 0, 0], "gold"))` inside a Figure gives 4 meshes at x = 0, 0.1, 0.2, 0.3.
+  - `@Each`: `root = Figure("t", [pins])` with `pins = @Each([0,1,2,3], "i", Box([0.05,0.2,0.05], [i * 0.1, 0, 0], "gold"))` gives 4 part meshes at x = 0, 0.1, 0.2, 0.3, end to end through lang-core. This guards the Task 5 occurrence keys against the real evaluator.
   - `@Reset`: a Button with `@Reset($explode)` returns `$explode` to its declared default, and the Group's children move back to rest.
 - [ ] Run. Expect FAIL. Implement the example helpers (no package changes should be needed; if a test fails because of the package, fix the package in a separate commit). Run. Expect PASS.
 - [ ] Commit: `feat(threejs-example): add patch edits, query and mutation demo`
@@ -893,6 +964,7 @@ function createRenderer(container: HTMLElement, options: ThreeRendererOptions): 
   - What it is; install from the fork; a 10-line `createRenderer` usage sample.
   - A component reference table: name, positional args, one example line, generated from the libraries' `toSpec()` at build time or written by hand.
   - The architecture overview (reconciler, layers, shared renderer).
+  - Known limits: a popup opening over a Figure draws under its 3D, and the 3D can trail a fast scroll by one frame (Task 3).
   - The spec-coverage checklist (§5.8), each item linked to the example that shows it.
 - [ ] Example README: clone, `pnpm install`, `pnpm --filter threejs-showcase dev`, and optional `.env` setup for live mode.
 - [ ] Run `pnpm --filter @openuidev/threejs-lang ci`. Expect all lint, format, tests and typecheck to PASS.

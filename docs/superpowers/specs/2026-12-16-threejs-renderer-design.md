@@ -1,6 +1,6 @@
 # `@openuidev/threejs-lang`: a three.js renderer for OpenUI Lang
 
-Status: final draft, awaiting the user's approval · 2026-12-16 · deadline 2026-12-19 (Burn the Chat, Renderer track)
+Status: approved 2026-12-16; revised 2026-12-17 after plan review (reconciler keys, shared-canvas scrolling, ink outline) · 2026-12-16 · deadline 2026-12-19 (Burn the Chat, Renderer track)
 
 **Open:** which model and provider the generated prompt is tuned for, and which one the example's live mode calls. This only blocks day 3's prompt tuning and the example's server proxy. Days 1–2 can start without it.
 
@@ -112,7 +112,8 @@ defineComponent({
 
 ### 5.3 Reconciler (the core of streaming quality)
 
-- On each `update()`, call `runtime.render(text, isStreaming)`, walk `tree.root`, and diff against the mounted instances, **keyed by `componentId`**.
+- On each `update()`, call `runtime.render(text, isStreaming)`, walk `tree.root`, and diff against the mounted instances, **keyed by `componentId`, scoped to each parent**.
+  - `componentId` is not unique on its own. `@Each` evaluates one template per item, and every copy keeps the template's `componentId`. A statement referenced twice gives two copies too. So a repeated id within one parent gets an occurrence suffix (`pins.1#0`, `pins.1#1`, …), and nested child arrays (what `@Each` returns) are flattened in order first (added 2026-12-17, after review).
   - Same key, same type: call `update()` in place. When lang-core's `rendersSame` says nothing changed, skip.
   - New key: `create()`, then play the enter animation (section 5.6).
   - Gone key: `dispose()`, with a short exit fade.
@@ -129,6 +130,7 @@ defineComponent({
   - It is reference-counted: the first instance creates it, and the last `dispose()` releases it.
   - A host may pass its own renderer in instead.
   - Figures scrolled out of view are skipped each frame (IntersectionObserver).
+  - The shared canvas is fixed to the viewport, so it must redraw whenever a Figure moves on screen: on any scroll (including nested scroll containers), window resize, and Figure resize. Otherwise the idle loop leaves the 3D behind while the page scrolls. The canvas sits above the page with `pointer-events: none`, each Figure's label layer sits above the canvas, and a Figure's viewport is clipped to its nearest scrolling ancestor so 3D never paints past a panel's edge (added 2026-12-17, after review).
   - Each Figure has its own scene, camera, lights and environment.
 - **HTML inside a Figure** uses `CSS2DObject` (screen-facing, like Clicky's labels). Panels that tilt with the camera (`CSS3DObject`, a `facing: "scene"` option) are a stretch goal (section 6).
 - **Auto-framing.** Each Figure fits its camera to the bounding box of its parts, easing smoothly as parts stream in. Clicky's figures always look framed. Orbit, zoom and pan work by drag once streaming ends (`OrbitControls`).
@@ -150,6 +152,7 @@ The set must be general enough for *any* object. Exact positional order is the b
 - **Materials,** as named presets on `MeshPhysicalMaterial` with a shared `RoomEnvironment` environment map, which gives the metal look:
   - `alu`, `steel`, `chrome`, `black`, `plastic`, `rubber`, `glass`, `gold`, `copper`, `ceramic`
   - `paint:#hex`, `glow:#hex` (emissive), `wire:#hex` (wireframe, for cutaways)
+- **Ink outline (decided by the user, 2026-12-17).** Every opaque part gets a thin dark outline in the theme's ink colour, so the 3D reads as a technical illustration and matches the hand-drawn `Paper` sketches. It's the inverted-hull technique: a back-face copy of the mesh pushed out along smoothed normals. Glass, `glow:`, `wire:` and translucent parts get none. A Figure can turn it off with `{ outline: false }`, and a part with `{ outline: false }` in its options. (This is our own choice: Clicky's shipped code has no outline.)
 - **Callouts:**
   - `Label(target, text)`: a leader line from a part's anchor out to a text tag, placed on the free side of the figure, like Clicky's iPhone labels.
   - `Arrow3D(points, mat)`: a thick, optionally glowing path with an arrowhead (data flow, airflow, thrust).
