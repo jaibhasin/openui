@@ -17,9 +17,7 @@ import type { FrameLoop } from "../loop/frameLoop";
 import type { FigureHandle } from "../scene/Figure";
 import type { GeometryCache } from "../scene/geometryCache";
 import type { MaterialCache } from "../scene/materials";
-
-// Placeholder until Paper lands (Task 18).
-type PaperHandle = any;
+import type { PaperHandle } from "../sketch/Paper";
 
 /**
  * A lookup from a part's id (its statementId or componentId) to the Object3D drawn for it.
@@ -45,6 +43,12 @@ export interface RenderContext {
   geometries: GeometryCache;
   loop: FrameLoop;
   parts: PartRegistry;
+  /**
+   * The ids of the element this context belongs to (set by the reconciler for each instance).
+   * A sketch Node registers its box under them so Arrows can find it; `partial` is true while the
+   * element's own line is still streaming (Photo waits for a final search phrase).
+   */
+  element?: { statementId?: string; componentId?: string; partial?: boolean };
   /** The host's image search, used by Photo for non-URL sources. */
   resolveImage?: (phrase: string) => Promise<string>;
   /**

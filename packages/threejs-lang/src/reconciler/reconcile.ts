@@ -270,6 +270,12 @@ export function createReconciler(
       alive: false,
     };
     m.ctx = bindContext(parentCtx, slots);
+    // Tell the component its own ids (bindContext copied the parent's; overwrite them).
+    m.ctx.element = {
+      statementId: node.statementId,
+      componentId: node.componentId,
+      partial: node.partial,
+    };
     const props = node.props;
     withBoundary(
       m.typeName,
@@ -291,6 +297,12 @@ export function createReconciler(
 
   function updateElement(m: Mounted, node: ElementNode, parentCtx: RenderContext): void {
     bindContext(parentCtx, m.slots, m.ctx);
+    // As in createElement: this instance's own ids, not the parent's copied in by bindContext.
+    m.ctx.element = {
+      statementId: node.statementId,
+      componentId: node.componentId,
+      partial: node.partial,
+    };
     m.node = node;
     if (!m.alive) {
       // create threw before: try again with the new props.

@@ -52,3 +52,12 @@ export { partOptionsSchema, vec3Schema } from "./scene/parts/common";
 export { Box, Cyl, Plane, Sphere, Torus } from "./scene/parts/primitives";
 export { Extrude, Lathe, Tube } from "./scene/parts/profiles";
 export { Repeat } from "./scene/Repeat";
+
+// ─── Sketch ───
+
+export { Arrow } from "./sketch/Arrow";
+export { Node } from "./sketch/Node";
+export { Paper } from "./sketch/Paper";
+export type { PaperHandle } from "./sketch/Paper";
+export { Sketch } from "./sketch/Sketch";
+export { wobble } from "./sketch/wobble";
