@@ -69,8 +69,14 @@ export { wobble } from "./sketch/wobble";
 
 export { Button, CopyToClipboard } from "./ui/Button";
 export { Card } from "./ui/Card";
+export { Form } from "./ui/Form";
+export { Input } from "./ui/Input";
 export { Metric } from "./ui/Metric";
+export { Select, SelectItem } from "./ui/Select";
+export { Slider } from "./ui/Slider";
 export { Stack } from "./ui/Stack";
 export { Col, Table } from "./ui/Table";
+export { Tabs, makeTabs } from "./ui/Tabs";
 export { Tag } from "./ui/Tag";
 export { Text } from "./ui/Text";
+export { Toggle } from "./ui/Toggle";
