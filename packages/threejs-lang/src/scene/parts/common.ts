@@ -27,6 +27,7 @@ import { z } from "zod/v4";
 import { tween } from "../../loop/tween";
 import type { RenderContext } from "../../reconciler/context";
 import type { FigureHandle } from "../Figure";
+import { parseMaterial } from "../materials";
 import { attachOutline } from "../outline";
 
 // ─── Schemas (for the prompt; values are re-checked leniently at runtime) ───
@@ -291,7 +292,13 @@ export function applyPartCommon(
   // Material: the shared preset, or a per-part clone for opacity and the enter fade.
   if (part.mesh) {
     if (props.mat !== prev.mat || !part.baseMaterial) {
-      part.baseMaterial = ctx.materials.get(typeof props.mat === "string" ? props.mat : undefined);
+      const spec = typeof props.mat === "string" ? props.mat : undefined;
+      // Mid-stream a material string may be half-typed ("pai", "paint:#26"): keep the current
+      // material until it parses, instead of flashing plastic and warning about it.
+      const halfTyped = ctx.view.isStreaming && !!spec && !parseMaterial(spec);
+      if (!halfTyped || !part.baseMaterial) {
+        part.baseMaterial = ctx.materials.get(halfTyped ? undefined : spec);
+      }
     }
     const opacity = readNumber(options.opacity, 1, 0, 1);
     if (opacity.invalid) warnInvalid(ctx, component, "opacity");

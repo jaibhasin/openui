@@ -113,3 +113,18 @@ describe("onClick", () => {
     expect(onStateUpdate.mock.calls.some((c) => c[0]?.$sel === "chip")).toBe(false);
   });
 });
+
+describe("materials while streaming", () => {
+  it("doesn't warn about a half-typed material, and warns about a bad one at the end", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    h = mount(lib);
+    h.update('root = Figure("t", [b])\nb = Box([1,1,1], [0,0,0], "pai', true);
+    h.update('root = Figure("t", [b])\nb = Box([1,1,1], [0,0,0], "paint:#26', true);
+    expect(warn).not.toHaveBeenCalled();
+    h.update('root = Figure("t", [b])\nb = Box([1,1,1], [0,0,0], "paint:#264C43")', false);
+    expect((h.meshes()[0]!.material as THREE.Material).name).toBe("paint:#264c43");
+    expect(warn).not.toHaveBeenCalled();
+    h.update('root = Figure("t", [b])\nb = Box([1,1,1], [0,0,0], "titanium")', false);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+});
