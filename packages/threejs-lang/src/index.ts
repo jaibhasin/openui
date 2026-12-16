@@ -42,14 +42,14 @@ export type { GpuBackend, ViewportRect } from "./gpu/backend";
 
 // ─── Scene ───
 
-export { Label } from "./scene/callouts/Label";
 export { Arrow3D } from "./scene/callouts/Arrow3D";
-export { Flow } from "./scene/motion/Flow";
+export { Label } from "./scene/callouts/Label";
 export { Figure } from "./scene/Figure";
 export type { FigureHandle } from "./scene/Figure";
+export { Group } from "./scene/Group";
+export { Flow } from "./scene/motion/Flow";
 export { Badge } from "./scene/notes/Badge";
 export { Note } from "./scene/notes/Note";
-export { Group } from "./scene/Group";
 export { partOptionsSchema, vec3Schema } from "./scene/parts/common";
 export { Box, Cyl, Plane, Sphere, Torus } from "./scene/parts/primitives";
 export { Extrude, Lathe, Tube } from "./scene/parts/profiles";
@@ -61,5 +61,6 @@ export { Arrow } from "./sketch/Arrow";
 export { Node } from "./sketch/Node";
 export { Paper } from "./sketch/Paper";
 export type { PaperHandle } from "./sketch/Paper";
+export { Photo } from "./sketch/Photo";
 export { Sketch } from "./sketch/Sketch";
 export { wobble } from "./sketch/wobble";
