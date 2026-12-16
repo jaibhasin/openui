@@ -43,6 +43,8 @@ export type { GpuBackend, ViewportRect } from "./gpu/backend";
 // ─── Scene ───
 
 export { Label } from "./scene/callouts/Label";
+export { Arrow3D } from "./scene/callouts/Arrow3D";
+export { Flow } from "./scene/motion/Flow";
 export { Figure } from "./scene/Figure";
 export type { FigureHandle } from "./scene/Figure";
 export { Group } from "./scene/Group";

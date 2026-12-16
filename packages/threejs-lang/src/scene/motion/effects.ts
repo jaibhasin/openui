@@ -75,3 +75,59 @@ export function applyExplode(group: THREE.Object3D, amount: number): void {
     child.position.copy(child.userData.oui3Rest as THREE.Vector3).add(offset);
   });
 }
+
+/** One pulse lasts this long: emissive 0 → 0.6 → 0. */
+export const PULSE_MS = 1600;
+export const PULSE_PEAK = 0.6;
+
+type Emissive = THREE.Material & { emissive?: THREE.Color; emissiveIntensity?: number };
+
+/**
+ * Make a part's emissive glow breathe: every frame, `getMaterial()` (the part's own material
+ * clone, never a shared one) gets `base + 0.6 · sin²(π t / 1.6 s)` emissive intensity, so it
+ * rises from its base to +0.6 and back each 1.6 s. A material with no emissive colour (black)
+ * glows in its own colour. The returned stop function puts the base values back.
+ *
+ * Under reduced motion the part holds a steady +0.3 instead of breathing.
+ */
+export function applyPulse(
+  getMaterial: () => THREE.Material | null,
+  getBase: () => THREE.Material | null,
+  loop: FrameLoop,
+): () => void {
+  let t = 0;
+  const write = (extra: number) => {
+    const m = getMaterial() as Emissive | null;
+    const base = getBase() as Emissive | null;
+    if (!m || !base || !m.emissive || !base.emissive) return;
+    const baseColor = base.emissive;
+    const black = baseColor.r === 0 && baseColor.g === 0 && baseColor.b === 0;
+    const glow = (base as Emissive & { color?: THREE.Color }).color;
+    m.emissive.copy(black && glow ? glow : baseColor);
+    // A black emissive has an effective base of 0, whatever its intensity says.
+    const baseIntensity = black ? 0 : (base.emissiveIntensity ?? 1);
+    m.emissiveIntensity = baseIntensity + extra;
+  };
+  const restore = () => {
+    const m = getMaterial() as Emissive | null;
+    const base = getBase() as Emissive | null;
+    if (!m || !base || m === base || !m.emissive || !base.emissive) return;
+    m.emissive.copy(base.emissive);
+    m.emissiveIntensity = base.emissiveIntensity ?? 1;
+  };
+  if (prefersReducedMotion()) {
+    write(PULSE_PEAK / 2);
+    loop.invalidate();
+    return restore;
+  }
+  const stop = loop.animate((dt) => {
+    t = (t + dt) % PULSE_MS;
+    write(PULSE_PEAK * Math.sin((Math.PI * t) / PULSE_MS) ** 2);
+    return true;
+  });
+  return () => {
+    stop();
+    restore();
+    loop.invalidate();
+  };
+}

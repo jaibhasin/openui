@@ -28,6 +28,7 @@ import { tween } from "../../loop/tween";
 import type { RenderContext } from "../../reconciler/context";
 import type { FigureHandle } from "../Figure";
 import { parseMaterial } from "../materials";
+import { applyPulse } from "../motion/effects";
 import { attachOutline } from "../outline";
 
 // ─── Schemas (for the prompt; values are re-checked leniently at runtime) ───
@@ -188,6 +189,10 @@ export interface PartInstance {
   click: { action: unknown; name: string | undefined; ctx: RenderContext } | null;
   /** Extra cleanup (effects such as pulse register here). */
   cleanups: (() => void)[];
+  /** True while `options.pulse` is on: the part then needs its own material to glow. */
+  pulsing: boolean;
+  /** Stops the pulse and puts the base emissive back. */
+  pulseStop: (() => void) | null;
 }
 
 export function createPart(component: string, mesh: THREE.Mesh | null): PartInstance {
@@ -208,6 +213,8 @@ export function createPart(component: string, mesh: THREE.Mesh | null): PartInst
     component,
     click: null,
     cleanups: [],
+    pulsing: false,
+    pulseStop: null,
   };
   root.userData.oui3Part = part;
   return part;
@@ -303,7 +310,21 @@ export function applyPartCommon(
     const opacity = readNumber(options.opacity, 1, 0, 1);
     if (opacity.invalid) warnInvalid(ctx, component, "opacity");
     part.opacity = opacity.value;
+    // A hidden Repeat template never pulses: its copies share its material.
+    const wantPulse = !!options.pulse && !ctx.inTemplate;
+    if (!wantPulse && part.pulseStop) {
+      part.pulseStop();
+      part.pulseStop = null;
+    }
+    part.pulsing = wantPulse;
     refreshMaterial(part);
+    if (wantPulse && !part.pulseStop) {
+      part.pulseStop = applyPulse(
+        () => part.ownMaterial,
+        () => part.baseMaterial,
+        ctx.loop,
+      );
+    }
     syncOutline(part, ctx);
   }
 
@@ -342,7 +363,7 @@ export function refreshMaterial(part: PartInstance): void {
   const base = part.baseMaterial;
   if (!mesh || !base) return;
   const alpha = part.opacity * part.fade;
-  const needsOwn = alpha < 1 || !!part.root.userData.oui3NeedsOwnMaterial;
+  const needsOwn = alpha < 1 || part.pulsing || !!part.root.userData.oui3NeedsOwnMaterial;
   if (!needsOwn) {
     if (part.ownMaterial) {
       part.ownMaterial.dispose();
@@ -434,6 +455,8 @@ export function enterAnimation(part: PartInstance, ctx: RenderContext): void {
 /** Release everything a part holds: geometry, hull, own material, effects. */
 export function disposePart(part: PartInstance, ctx: RenderContext): void {
   for (const fn of part.cleanups.splice(0)) fn();
+  part.pulseStop?.();
+  part.pulseStop = null;
   if (part.hull) {
     const hullKey = part.hull.userData.oui3GeometryKey as string | undefined;
     part.hull.removeFromParent();
