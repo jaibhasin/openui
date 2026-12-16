@@ -14,3 +14,20 @@ export const VERSION: string =
   typeof __OPENUI_THREEJS_LANG_VERSION__ === "string"
     ? __OPENUI_THREEJS_LANG_VERSION__
     : "0.0.0-dev";
+
+// ─── Component contract and libraries ───
+
+export { createLibrary, defineComponent } from "./library";
+export type {
+  ChildHost,
+  ComponentGroup,
+  DefinedComponent,
+  Layer,
+  Library,
+  LibraryDefinition,
+  LibraryExtension,
+  PromptOptions,
+  SubComponentOf,
+  ThreeComponent,
+} from "./library";
+export type { PartRegistry, RenderContext } from "./reconciler/context";
