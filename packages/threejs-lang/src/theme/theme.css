@@ -80,3 +80,44 @@
   /* Floating UI inside a Figure stays clickable even though the layer itself is click-through. */
   pointer-events: auto;
 }
+
+/* ── Label: dot on the part, leader line, tag outside the object ── */
+.oui3-label {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.oui3-label-dot {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--oui3-paper);
+  border: 2px solid var(--oui3-ink);
+}
+.oui3-label-line {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+}
+.oui3-label-line line {
+  stroke: var(--oui3-ink);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.oui3-label-tag {
+  position: absolute;
+  white-space: nowrap;
+  font-family: var(--oui3-font-hand);
+  font-size: 15px;
+  color: var(--oui3-ink);
+  padding: 1px 6px;
+  background: color-mix(in srgb, var(--oui3-paper) 85%, transparent);
+  border-radius: 4px;
+}

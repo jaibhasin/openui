@@ -55,6 +55,8 @@ export interface Harness {
   update(text: string, streaming?: boolean): void;
   /** Run queued microtasks (re-frames, store re-renders). */
   settle(): Promise<void>;
+  /** Draw one frame of every Figure as the shared renderer would, at `width`×`height`. */
+  frame(width?: number, height?: number): void;
   dispose(): void;
 }
 
@@ -89,6 +91,9 @@ export function mount(
       return out;
     },
     update: (text, streaming = false) => renderer.update(text, streaming),
+    frame(width = 400, height = 300) {
+      for (const entry of entries) entry.beforeRender?.({ x: 0, y: 0, width, height });
+    },
     async settle() {
       for (let i = 0; i < 5; i++) await Promise.resolve();
     },

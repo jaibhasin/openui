@@ -44,6 +44,7 @@ export type { GpuBackend, ViewportRect } from "./gpu/backend";
 
 export { Figure } from "./scene/Figure";
 export type { FigureHandle } from "./scene/Figure";
+export { Group } from "./scene/Group";
 export { partOptionsSchema, vec3Schema } from "./scene/parts/common";
 export { Box, Cyl } from "./scene/parts/primitives";
-export { Group } from "./scene/Group";
+export { Label } from "./scene/callouts/Label";

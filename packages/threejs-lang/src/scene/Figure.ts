@@ -35,7 +35,14 @@ export interface FigureHandle {
   /** Where parts mount. */
   root: THREE.Group;
   /** The HTML overlay's registry of floating elements. */
-  css2d: { add(obj: CSS2DObject): void; remove(obj: CSS2DObject): void };
+  css2d: {
+    add(obj: CSS2DObject): void;
+    remove(obj: CSS2DObject): void;
+    /** The CSS2DObject the reconciler wrapped `el` in, if any. */
+    objectFor(el: Element): CSS2DObject | undefined;
+  };
+  /** The viewport's last known size in CSS px (0×0 before the first layout). */
+  size(): { width: number; height: number };
   /** The viewport box. */
   element: HTMLElement;
   /** Parts call this after a geometry or transform change; the camera re-frames. */
@@ -158,6 +165,7 @@ const figure: ThreeComponent<FigureProps, FigureInstance> = {
     const floating = new Set<CSS2DObject>();
     const renderHooks = new Set<() => void>();
     let bounds = new THREE.Box3();
+    const viewportSize = { width: 0, height: 0 };
 
     const outlineMaterial = createOutlineMaterial(inkColour(viewport));
     const controls = new OrbitControls(camera, viewport);
@@ -176,6 +184,7 @@ const figure: ThreeComponent<FigureProps, FigureInstance> = {
       css2d: {
         add: (obj) => void floating.add(obj),
         remove: (obj) => void floating.delete(obj),
+        objectFor: (el) => [...floating].find((obj) => obj.element === el),
       },
       boundsChanged() {
         // Many parts change in one pass: measure once, on the next microtask.
@@ -197,6 +206,7 @@ const figure: ThreeComponent<FigureProps, FigureInstance> = {
       },
       controls,
       bounds: () => bounds,
+      size: () => viewportSize,
       onRender(fn) {
         renderHooks.add(fn);
         return () => void renderHooks.delete(fn);
@@ -228,6 +238,8 @@ const figure: ThreeComponent<FigureProps, FigureInstance> = {
         camera.aspect = aspect;
         camera.updateProjectionMatrix();
       }
+      viewportSize.width = width;
+      viewportSize.height = height;
       css2d.setSize(width, height);
     };
     inst.resize = resize;
