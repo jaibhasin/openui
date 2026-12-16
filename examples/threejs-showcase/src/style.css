@@ -75,3 +75,26 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+.hint {
+  margin: 0 0 6px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.patch {
+  width: 100%;
+  box-sizing: border-box;
+  font:
+    12px/1.4 ui-monospace,
+    monospace;
+  padding: 6px 8px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: 8px;
+  background: #fbf8f1;
+  resize: vertical;
+}
+
+#apply-patch {
+  margin-top: 6px;
+}

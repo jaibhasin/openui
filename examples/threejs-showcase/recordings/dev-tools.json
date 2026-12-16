@@ -1,0 +1,363 @@
+{
+  "title": "Dev: query and mutation (hand-written)",
+  "prompt": "show me this phone's specs and let me save a note",
+  "model": "none — hand-written dev sample",
+  "chunks": [
+    {
+      "t": 0,
+      "text": "root = Stac"
+    },
+    {
+      "t": 37,
+      "text": "k([title, C"
+    },
+    {
+      "t": 71,
+      "text": "ard(\"Specs\","
+    },
+    {
+      "t": 109,
+      "text": " [specT"
+    },
+    {
+      "t": 134,
+      "text": "able, status"
+    },
+    {
+      "t": 169,
+      "text": "]), Ca"
+    },
+    {
+      "t": 192,
+      "text": "rd(\"Note to"
+    },
+    {
+      "t": 221,
+      "text": " self\""
+    },
+    {
+      "t": 243,
+      "text": ", [Form(\"not"
+    },
+    {
+      "t": 288,
+      "text": "e\", "
+    },
+    {
+      "t": 327,
+      "text": "[noteIn, s"
+    },
+    {
+      "t": 361,
+      "text": "aveBtn"
+    },
+    {
+      "t": 400,
+      "text": ", sa"
+    },
+    {
+      "t": 436,
+      "text": "ved])"
+    },
+    {
+      "t": 457,
+      "text": "])])"
+    },
+    {
+      "t": 483,
+      "text": "\ntitle "
+    },
+    {
+      "t": 522,
+      "text": "= Te"
+    },
+    {
+      "t": 566,
+      "text": "xt(\"Phone s"
+    },
+    {
+      "t": 596,
+      "text": "pecs, fetch"
+    },
+    {
+      "t": 634,
+      "text": "ed live"
+    },
+    {
+      "t": 670,
+      "text": "\", \"hea"
+    },
+    {
+      "t": 710,
+      "text": "ding\")\ns"
+    },
+    {
+      "t": 745,
+      "text": "pecs"
+    },
+    {
+      "t": 786,
+      "text": " = Qu"
+    },
+    {
+      "t": 820,
+      "text": "ery(\"par"
+    },
+    {
+      "t": 853,
+      "text": "t_specs\", {}"
+    },
+    {
+      "t": 875,
+      "text": ", {rows:"
+    },
+    {
+      "t": 905,
+      "text": " []})\ns"
+    },
+    {
+      "t": 941,
+      "text": "pecTable"
+    },
+    {
+      "t": 961,
+      "text": " = Ta"
+    },
+    {
+      "t": 999,
+      "text": "ble(["
+    },
+    {
+      "t": 1031,
+      "text": "Col(\""
+    },
+    {
+      "t": 1060,
+      "text": "Part\", @Ea"
+    },
+    {
+      "t": 1082,
+      "text": "ch(s"
+    },
+    {
+      "t": 1123,
+      "text": "pecs"
+    },
+    {
+      "t": 1149,
+      "text": ".rows, "
+    },
+    {
+      "t": 1170,
+      "text": "\"r\", r.part"
+    },
+    {
+      "t": 1202,
+      "text": ")), Col(\"S"
+    },
+    {
+      "t": 1235,
+      "text": "pec\","
+    },
+    {
+      "t": 1273,
+      "text": " @Each("
+    },
+    {
+      "t": 1317,
+      "text": "specs.ro"
+    },
+    {
+      "t": 1347,
+      "text": "ws, \""
+    },
+    {
+      "t": 1376,
+      "text": "r\", r.val"
+    },
+    {
+      "t": 1396,
+      "text": "ue))])\nsta"
+    },
+    {
+      "t": 1440,
+      "text": "tus ="
+    },
+    {
+      "t": 1464,
+      "text": " Tag(@C"
+    },
+    {
+      "t": 1506,
+      "text": "ount("
+    },
+    {
+      "t": 1526,
+      "text": "spec"
+    },
+    {
+      "t": 1560,
+      "text": "s.rows) > 0"
+    },
+    {
+      "t": 1585,
+      "text": " ? \"loaded\" "
+    },
+    {
+      "t": 1611,
+      "text": ": \"loading…"
+    },
+    {
+      "t": 1647,
+      "text": "\", @Cou"
+    },
+    {
+      "t": 1690,
+      "text": "nt(spe"
+    },
+    {
+      "t": 1723,
+      "text": "cs.rows) >"
+    },
+    {
+      "t": 1746,
+      "text": " 0 ? \"gree"
+    },
+    {
+      "t": 1779,
+      "text": "n\" : \"g"
+    },
+    {
+      "t": 1799,
+      "text": "ray\")\nno"
+    },
+    {
+      "t": 1844,
+      "text": "teIn = I"
+    },
+    {
+      "t": 1864,
+      "text": "nput(\"t"
+    },
+    {
+      "t": 1889,
+      "text": "ext\", \"Wha"
+    },
+    {
+      "t": 1928,
+      "text": "t sto"
+    },
+    {
+      "t": 1949,
+      "text": "od out"
+    },
+    {
+      "t": 1975,
+      "text": "?\", $note, "
+    },
+    {
+      "t": 2003,
+      "text": "{req"
+    },
+    {
+      "t": 2047,
+      "text": "uired: tr"
+    },
+    {
+      "t": 2076,
+      "text": "ue})\nsave "
+    },
+    {
+      "t": 2098,
+      "text": "= Mut"
+    },
+    {
+      "t": 2120,
+      "text": "ation(\""
+    },
+    {
+      "t": 2158,
+      "text": "save_no"
+    },
+    {
+      "t": 2178,
+      "text": "te\", {tex"
+    },
+    {
+      "t": 2209,
+      "text": "t: $note})\n"
+    },
+    {
+      "t": 2233,
+      "text": "saveBtn = B"
+    },
+    {
+      "t": 2271,
+      "text": "utton("
+    },
+    {
+      "t": 2303,
+      "text": "\"Save "
+    },
+    {
+      "t": 2343,
+      "text": "note\","
+    },
+    {
+      "t": 2372,
+      "text": " Action"
+    },
+    {
+      "t": 2411,
+      "text": "([@Run("
+    },
+    {
+      "t": 2454,
+      "text": "save), "
+    },
+    {
+      "t": 2479,
+      "text": "@Set($saved,"
+    },
+    {
+      "t": 2505,
+      "text": " true)]))\n"
+    },
+    {
+      "t": 2540,
+      "text": "saved"
+    },
+    {
+      "t": 2573,
+      "text": " = T"
+    },
+    {
+      "t": 2596,
+      "text": "ext($"
+    },
+    {
+      "t": 2617,
+      "text": "saved ? \"Sav"
+    },
+    {
+      "t": 2645,
+      "text": "ed.\" : "
+    },
+    {
+      "t": 2688,
+      "text": "\"\", \"body\""
+    },
+    {
+      "t": 2716,
+      "text": ")\n$note = "
+    },
+    {
+      "t": 2755,
+      "text": "\"\"\n$saved ="
+    },
+    {
+      "t": 2784,
+      "text": " false"
+    }
+  ]
+}
