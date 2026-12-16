@@ -1,0 +1,16 @@
+/**
+ * @openuidev/threejs-lang — public entry point.
+ *
+ * This file only re-exports. Everything a host app needs to render OpenUI Lang with three.js
+ * (createRenderer, the component libraries, defineComponent/createLibrary) is listed here, so the
+ * rest of the package can be reorganised without breaking imports.
+ */
+
+// Replaced at build time by tsdown/vitest `define`; the fallback covers other tools (e.g. tsc).
+declare const __OPENUI_THREEJS_LANG_VERSION__: string;
+
+/** The package version, e.g. "0.1.0". */
+export const VERSION: string =
+  typeof __OPENUI_THREEJS_LANG_VERSION__ === "string"
+    ? __OPENUI_THREEJS_LANG_VERSION__
+    : "0.0.0-dev";
