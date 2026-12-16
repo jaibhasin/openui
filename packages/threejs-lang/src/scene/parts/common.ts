@@ -357,9 +357,11 @@ export function refreshMaterial(part: PartInstance): void {
     part.ownMaterial.userData.oui3Source = base;
   }
   const own = part.ownMaterial;
+  if (part.root.userData.oui3DoubleSide) own.side = THREE.DoubleSide;
   own.transparent = alpha < 1 || base.transparent;
   own.opacity = alpha * base.opacity;
   own.depthWrite = alpha >= 1;
+  own.needsUpdate = true;
   mesh.material = own;
 }
 
@@ -382,6 +384,7 @@ export function syncOutline(part: PartInstance, ctx: RenderContext): void {
 }
 
 function outlineApplies(part: PartInstance, figure: FigureHandle | null): boolean {
+  if (part.root.userData.oui3NoOutline) return false;
   if (!figure || !figure.outline.enabled || part.options.outline === false) return false;
   if (part.opacity < 1) return false;
   const kind = part.baseMaterial?.userData.oui3Kind;
