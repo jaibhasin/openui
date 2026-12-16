@@ -7,11 +7,16 @@
 import { createRenderer, threeLibrary, type ThreeRenderer } from "@openuidev/threejs-lang";
 import { replay, type Recording } from "./replay";
 
-
 const recordings = Object.entries(
   import.meta.glob<Recording>("../recordings/*.json", { eager: true, import: "default" }),
 )
-  .map(([path, rec]) => ({ name: path.split("/").pop()!.replace(/\.json$/, ""), rec }))
+  .map(([path, rec]) => ({
+    name: path
+      .split("/")
+      .pop()!
+      .replace(/\.json$/, ""),
+    rec,
+  }))
   .sort((a, b) => a.name.localeCompare(b.name));
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;

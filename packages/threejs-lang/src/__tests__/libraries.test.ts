@@ -1,14 +1,16 @@
 // Tests for the assembled libraries (uiLibrary, sceneLibrary, threeLibrary) and the prompt.
 import { createParser } from "@openuidev/lang-core";
 import { describe, expect, it } from "vitest";
+import specText from "../../../../spec/fixtures/1.0/library.json?raw";
 import { promptOptions } from "../libraries/promptOptions";
 import { sceneLibrary } from "../libraries/sceneLibrary";
 import { threeLibrary } from "../libraries/threeLibrary";
 import { uiLibrary } from "../libraries/uiLibrary";
 import { parseMaterial } from "../scene/materials";
-import specText from "../../../../spec/fixtures/1.0/library.json?raw";
 
-const specLibrary = JSON.parse(specText) as { schema: { $defs: Record<string, { properties?: object; required?: string[] }> } };
+const specLibrary = JSON.parse(specText) as {
+  schema: { $defs: Record<string, { properties?: object; required?: string[] }> };
+};
 
 const SPEC_COMPONENTS = [
   "Stack",
