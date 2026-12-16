@@ -7,6 +7,7 @@
 import { createRenderer, threeLibrary, type ThreeRenderer } from "@openuidev/threejs-lang";
 import { demoTools, streamPatch } from "./edits";
 import { replay, type Recording } from "./replay";
+import { resolveImage } from "./resolveImage";
 
 const recordings = Object.entries(
   import.meta.glob<Recording>("../recordings/*.json", { eager: true, import: "default" }),
@@ -46,6 +47,15 @@ const SAMPLE_PATCHES: Record<string, string> = {
   "dev-sketch": 'cdn = Node("CDN edge (cached)", [150, 156], [110, 34], "mint")',
 };
 
+function newRenderer(): ThreeRenderer {
+  return createRenderer(stage, {
+    library: threeLibrary,
+    toolProvider: demoTools,
+    resolveImage,
+    onError: (errors) => errors.length && console.warn("[showcase] errors", errors),
+  });
+}
+
 function play() {
   playing?.stop();
   stopPatch?.();
@@ -55,11 +65,7 @@ function play() {
   promptEl.textContent = entry.rec.prompt;
   badge.textContent = entry.name.startsWith("dev-") ? "dev sample (hand-written)" : entry.rec.model;
   patchEl.value = SAMPLE_PATCHES[entry.name] ?? "";
-  renderer = createRenderer(stage, {
-    library: threeLibrary,
-    toolProvider: demoTools,
-    onError: (errors) => errors.length && console.warn("[showcase] errors", errors),
-  });
+  renderer = newRenderer();
   const r = renderer;
   playing = replay(
     entry.rec,
@@ -92,7 +98,69 @@ function applyPatchBox() {
   );
 }
 
-sceneSelect.addEventListener("change", play);
+// ─── Live mode: stream a real model through the proxy (server/proxy.ts) ───
+
+/** The live conversation so far, so follow-ups ("make the fan blades red") have context. */
+const history: { role: "user" | "assistant"; content: string }[] = [];
+let liveAbort: AbortController | null = null;
+
+async function ask(prompt: string) {
+  playing?.stop();
+  stopPatch?.();
+  liveAbort?.abort();
+  const abort = (liveAbort = new AbortController());
+  // A follow-up keeps the scene; a fresh question after a replay starts a new one.
+  if (!history.length) {
+    renderer?.dispose();
+    renderer = newRenderer();
+  }
+  const r = renderer!;
+  promptEl.textContent = prompt;
+  badge.textContent = "live…";
+  let text = "";
+  try {
+    const res = await fetch("/api/generate", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ prompt, history }),
+      signal: abort.signal,
+    });
+    if (!res.ok || !res.body) throw new Error(`proxy answered ${res.status}`);
+    badge.textContent = res.headers.get("x-model") ?? "live";
+    const decoder = new TextDecoder();
+    const reader = res.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+      raw.textContent = text;
+      raw.scrollTop = raw.scrollHeight;
+      r.update(text, true);
+    }
+    r.update(text, false);
+    current = text;
+    history.push({ role: "user", content: prompt }, { role: "assistant", content: text });
+  } catch (error) {
+    if (abort.signal.aborted) return;
+    badge.textContent = "live mode unavailable";
+    raw.textContent = `${text}\n\n// ${String(error)}\n// Start the proxy: pnpm --filter threejs-showcase proxy`;
+  }
+}
+
+$<HTMLFormElement>("live").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const input = $<HTMLInputElement>("ask");
+  const prompt = input.value.trim();
+  if (prompt) void ask(prompt);
+});
+
+sceneSelect.addEventListener("change", () => {
+  history.length = 0;
+  play();
+});
 $("apply-patch").addEventListener("click", applyPatchBox);
-$("replay").addEventListener("click", play);
+$("replay").addEventListener("click", () => {
+  history.length = 0;
+  play();
+});
 play();

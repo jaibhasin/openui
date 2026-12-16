@@ -9,9 +9,12 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "proxy": "pnpm --filter @openuidev/threejs-lang build && node --env-file-if-exists=.env server/proxy.ts",
+    "record": "node --env-file-if-exists=.env scripts/record.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.22.0",
     "@openuidev/lang-core": "workspace:~",
     "@openuidev/threejs-lang": "workspace:*",
     "three": "^0.181.0",
