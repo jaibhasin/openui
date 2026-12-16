@@ -54,6 +54,16 @@ export interface ThreeComponent<P, I = unknown> {
   /** Where children of this instance mount; omit for leaf components. */
   childHost?(instance: I): ChildHost;
   /**
+   * Context overrides for the children mounted into `childHost` (a Figure sets `figure`, a Form
+   * sets `formName`).
+   */
+  childContext?(instance: I, ctx: RenderContext): Partial<RenderContext>;
+  /**
+   * Call `update` on every pass, even when the props render the same. For components that read
+   * the store directly (bound inputs), whose props don't change when the user types.
+   */
+  updateAlways?: boolean;
+  /**
    * The root node the reconciler places in the parent host: an Object3D for "object3d", an
    * Element for "html"/"svg". Omit when the instance itself is that node.
    */
