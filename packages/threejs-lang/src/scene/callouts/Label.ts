@@ -80,6 +80,15 @@ const labelsByFigure = new WeakMap<
 
 function idOf(target: unknown): string | undefined {
   if (isElementNode(target)) return target.statementId ?? target.componentId;
+  // A list of parts (what `@Each` gives): point at its first one, as a poster labels a row of
+  // pins by one of them. (@Each copies share an id; the first copy owns the registry entry.)
+  if (Array.isArray(target)) {
+    for (const item of target.flat(Infinity)) {
+      const id = idOf(item);
+      if (id) return id;
+    }
+    return undefined;
+  }
   if (typeof target === "string") return target;
   return undefined;
 }

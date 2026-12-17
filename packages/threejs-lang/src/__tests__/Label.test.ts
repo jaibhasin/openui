@@ -90,4 +90,14 @@ describe("Label", () => {
     const span = Math.max(...xs) - Math.min(...xs);
     expect(span).toBeGreaterThan(60);
   });
+  it("labels a list of parts (an @Each) by its first part", async () => {
+    h = mount(lib);
+    h.update(
+      'root = Figure("t", [pins, l])\npins = @Each([0, 1, 2], "i", Box([0.1, 0.3, 0.1], [i * 0.3, 0, 0]))\nl = Label(pins, "header pins")',
+    );
+    await h.settle();
+    const [el] = labels(h);
+    expect(el!.hidden).toBe(false);
+    expect(el!.textContent).toContain("header pins");
+  });
 });
