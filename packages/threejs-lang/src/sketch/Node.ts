@@ -164,12 +164,15 @@ const node: ThreeComponent<NodeProps, NodeInstance> = {
     if (idsChanged) unregister(inst);
     if (inst.paper) for (const id of ids) inst.paper.nodes.set(id, r);
     inst.ids = ids;
+    // Tell the Paper how far this box reaches, so the drawing grows to show all of it.
+    inst.paper?.setExtent(inst, { ...r });
     if ((moved || idsChanged) && inst.paper) inst.paper.changed();
   },
 
   dispose(inst) {
     inst.stopFade();
     unregister(inst);
+    inst.paper?.setExtent(inst, null);
     inst.paper?.changed();
   },
 

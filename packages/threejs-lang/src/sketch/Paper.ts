@@ -29,6 +29,19 @@
  * or Photo with no position simply flows below the drawing. A child that has an `at` (Badge,
  * Note) moves itself into the overlay with `positionOnPaper`, and is placed there with CSS
  * percentages (`toPercent`), so it stays glued to the drawing as it scales.
+ *
+ * ── Growing to fit ───────────────────────────────────────────────────────────────────────
+ * An SVG clips whatever falls outside its viewBox. Models often place a caption a little past
+ * the size they asked for (a Sketch at y = 224 on a 220-tall Paper), and clipping it would hide
+ * half the text. So each svg child reports the box it covers with `paper.setExtent(...)`, and
+ * the drawing becomes
+ *
+ *   width  = max(requested width,  rightmost edge  + FIT_MARGIN)
+ *   height = max(requested height, bottom-most edge + FIT_MARGIN)
+ *
+ * It only ever grows past the requested size, never shrinks below it, and it shrinks back when
+ * the child that pushed it out moves or goes away. Everything placed in percent (Badges, Notes)
+ * re-places itself through `changed()` when the size moves.
  */
 import { z } from "zod/v4";
 import { defineComponent, type ThreeComponent } from "../library";
@@ -56,6 +69,13 @@ export interface PaperHandle {
   changed(): void;
   /** Be told when something moved; returns unsubscribe. */
   subscribe(fn: () => void): () => void;
+  /**
+   * Report how much of the drawing a child covers, in Paper units (`null` when it goes away).
+   * `owner` is any object unique to the child, usually its instance. The Paper grows its
+   * drawing to fit every reported box (see "Growing to fit" above), so a Sketch written at
+   * y = 224 on a 220-tall Paper is shown, not cut off by the SVG's edge.
+   */
+  setExtent(owner: object, box: PaperBox | null): void;
 }
 
 export const paperOptionsSchema = z.object({
@@ -77,6 +97,8 @@ type PaperProps = z.infer<typeof paperProps>;
 
 export const PAPER_DEFAULT_WIDTH = 400;
 export const PAPER_DEFAULT_HEIGHT = 220;
+/** Room left past the furthest child when the drawing grows to fit, in Paper units. */
+export const FIT_MARGIN = 8;
 
 interface PaperInstance {
   el: HTMLElement;
@@ -86,8 +108,14 @@ interface PaperInstance {
   layer: SVGGElement;
   overlay: HTMLElement;
   flow: HTMLElement;
+  /** The size the program asked for (options.width / height, or the defaults). */
+  requestedWidth: number;
+  requestedHeight: number;
+  /** The size actually drawn: the requested one, grown to fit the children (see fit()). */
   width: number;
   height: number;
+  /** The box each svg child covers, keyed by the child's own instance. */
+  extents: Map<object, PaperBox>;
   handle: PaperHandle;
   listeners: Set<() => void>;
 }
@@ -160,8 +188,11 @@ const paper: ThreeComponent<PaperProps, PaperInstance> = {
       layer,
       overlay,
       flow,
+      requestedWidth: PAPER_DEFAULT_WIDTH,
+      requestedHeight: PAPER_DEFAULT_HEIGHT,
       width: PAPER_DEFAULT_WIDTH,
       height: PAPER_DEFAULT_HEIGHT,
+      extents: new Map(),
       listeners,
     } as Omit<PaperInstance, "handle"> as PaperInstance;
     inst.handle = {
@@ -179,8 +210,14 @@ const paper: ThreeComponent<PaperProps, PaperInstance> = {
         listeners.add(fn);
         return () => void listeners.delete(fn);
       },
+      setExtent(owner, box) {
+        if (box) inst.extents.set(owner, box);
+        else inst.extents.delete(owner);
+        fit(inst);
+      },
     };
     zones.set(inst.handle, { overlay, flow });
+    fit(inst, true);
     return inst;
   },
 
@@ -189,21 +226,17 @@ const paper: ThreeComponent<PaperProps, PaperInstance> = {
     setText(inst.headingEl, props.heading);
     const opts = readOptions(paperOptionsSchema, props.options);
     if (opts.invalid) warnInvalid(ctx, "Paper", "options");
-    const width = readSide(ctx, opts.value.width, PAPER_DEFAULT_WIDTH, "width");
-    const height = readSide(ctx, opts.value.height, PAPER_DEFAULT_HEIGHT, "height");
-    const resized = width !== inst.width || height !== inst.height;
-    inst.width = width;
-    inst.height = height;
-    inst.svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-    // Let the browser size the drawing box from the aspect ratio (the svg's own height is auto).
-    inst.el.style.setProperty("--oui3-paper-aspect", `${width} / ${height}`);
-    // Positions in percent depend on the size: tell Badges and Notes to re-place themselves.
-    if (resized) inst.handle.changed();
+    inst.requestedWidth = readSide(ctx, opts.value.width, PAPER_DEFAULT_WIDTH, "width");
+    inst.requestedHeight = readSide(ctx, opts.value.height, PAPER_DEFAULT_HEIGHT, "height");
+    // The children's extents from the last pass are still known, so this keeps the grown size
+    // instead of shrinking to the requested one and growing again on every update.
+    fit(inst);
   },
 
   dispose(inst) {
     inst.listeners.clear();
     inst.handle.nodes.clear();
+    inst.extents.clear();
   },
 
   node: (inst) => inst.el,
@@ -212,6 +245,32 @@ const paper: ThreeComponent<PaperProps, PaperInstance> = {
   // Paper sets its own.)
   childContext: (inst) => ({ paper: inst.handle, figure: null }),
 };
+
+/**
+ * Size the drawing: the requested size, grown so every child's reported box fits with
+ * FIT_MARGIN to spare. Rewrites the viewBox and aspect only when the size changes, then tells
+ * subscribers (Badges and Notes are placed in percent of this size, so they must re-place).
+ *
+ *   requested 400 × 220, a Sketch covering y 209..228  →  drawn 400 × 236
+ */
+function fit(inst: PaperInstance, force = false) {
+  let right = 0;
+  let bottom = 0;
+  for (const b of inst.extents.values()) {
+    right = Math.max(right, b.x + b.w);
+    bottom = Math.max(bottom, b.y + b.h);
+  }
+  const width = Math.max(inst.requestedWidth, Math.ceil(right + FIT_MARGIN));
+  const height = Math.max(inst.requestedHeight, Math.ceil(bottom + FIT_MARGIN));
+  if (!force && width === inst.width && height === inst.height) return;
+  inst.width = width;
+  inst.height = height;
+  inst.svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  // Let the browser size the drawing box from the aspect ratio (the svg's own height is auto).
+  inst.el.style.setProperty("--oui3-paper-aspect", `${width} / ${height}`);
+  // Positions in percent depend on the size: tell Badges and Notes to re-place themselves.
+  if (!force) inst.handle.changed();
+}
 
 function setText(el: HTMLElement, value: unknown) {
   const text = typeof value === "string" ? value : "";

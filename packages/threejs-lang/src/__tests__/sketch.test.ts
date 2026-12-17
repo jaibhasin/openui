@@ -9,7 +9,7 @@ import { Note } from "../scene/notes/Note";
 import { Box } from "../scene/parts/primitives";
 import { Arrow, ARROW_GAP } from "../sketch/Arrow";
 import { Node } from "../sketch/Node";
-import { Paper } from "../sketch/Paper";
+import { FIT_MARGIN, Paper, PAPER_DEFAULT_HEIGHT, PAPER_DEFAULT_WIDTH } from "../sketch/Paper";
 import { Sketch } from "../sketch/Sketch";
 import { mount, stubReducedMotion, type Harness } from "./helpers";
 
@@ -249,6 +249,57 @@ describe("Paper sketch diagrams", () => {
     expect(drawing.compareDocumentPosition(figure) & window.Node.DOCUMENT_POSITION_FOLLOWING).toBe(
       window.Node.DOCUMENT_POSITION_FOLLOWING,
     );
+  });
+
+  // ── Growing to fit: an SVG clips anything past its viewBox, so the Paper grows instead ──
+  it("grows the drawing so a Sketch placed below the requested height is not cut off", () => {
+    h = mount(lib);
+    // The leaf sample's caption: baseline at y = 224 on a default 220-tall Paper.
+    h.update(
+      'root = Paper("t", "h", [s])\ns = Sketch("chlorophyll catches the light", [40, 224], 15)',
+    );
+    const svg = h.container.querySelector(".oui3-paper svg")!;
+    const [, , w, ht] = svg.getAttribute("viewBox")!.split(" ").map(Number);
+    expect(w).toBe(PAPER_DEFAULT_WIDTH); // the text fits the width, so the width stays as asked
+    // bottom = 224 + 0.3 × 15 = 228.5, plus the margin, rounded up
+    expect(ht).toBe(Math.ceil(228.5 + FIT_MARGIN));
+  });
+
+  it("grows for a Node past the right edge, and shrinks back when it moves inside", () => {
+    h = mount(lib);
+    const program = (x: number) => `root = Paper("t", "h", [n])\nn = Node("far", [${x}, 20])`;
+    h.update(program(350)); // default size 110 wide, so the box reaches x = 460
+    const viewBox = () => h.container.querySelector(".oui3-paper svg")!.getAttribute("viewBox");
+    expect(viewBox()).toBe(`0 0 ${460 + FIT_MARGIN} ${PAPER_DEFAULT_HEIGHT}`);
+    h.update(program(20));
+    expect(viewBox()).toBe(`0 0 ${PAPER_DEFAULT_WIDTH} ${PAPER_DEFAULT_HEIGHT}`);
+  });
+
+  it("never shrinks below the requested size, and keeps the grown size across updates", () => {
+    h = mount(lib);
+    const program =
+      'root = Paper("t", "h", [s], { width: 500, height: 300 })\ns = Sketch("hi", [10, 290], 20)';
+    h.update(program);
+    const viewBox = () => h.container.querySelector(".oui3-paper svg")!.getAttribute("viewBox");
+    const grown = viewBox();
+    expect(grown).toBe(`0 0 500 ${Math.ceil(290 + 0.3 * 20 + FIT_MARGIN)}`);
+    // Re-rendering must not flip back to 300 and grow again: watch every viewBox write.
+    const svg = h.container.querySelector(".oui3-paper svg")!;
+    const writes = vi.spyOn(svg, "setAttribute");
+    h.update(program);
+    h.update(program.replace('"hi"', '"hi!"'));
+    expect(viewBox()).toBe(grown);
+    expect(writes.mock.calls.filter(([name]) => name === "viewBox")).toHaveLength(0);
+  });
+
+  it("re-places Badges in percent when the drawing grows", () => {
+    h = mount(lib);
+    h.update(
+      'root = Paper("t", "h", [b, s])\nb = Badge(1, [200, 110])\ns = Sketch("low", [10, 252], 20)',
+    );
+    const badge = h.container.querySelector<HTMLElement>(".oui3-paper-overlay > .oui3-badge")!;
+    const height = Math.ceil(252 + 0.3 * 20 + FIT_MARGIN);
+    expect(badge.style.top).toBe(`${+((110 / height) * 100).toFixed(4)}%`);
   });
 
   it("never throws on nonsense values", () => {
