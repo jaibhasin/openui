@@ -112,9 +112,13 @@ export function measureParts(root: THREE.Object3D, ignoreRotation = true): THREE
   root.updateMatrixWorld(true);
 
   const box = new THREE.Box3();
-  root.traverse((obj) => {
-    // Outline hulls, hidden parts and templates don't count toward the framing.
-    if (obj.userData.oui3NoBounds || !obj.visible) return;
+  // `traverseVisible` skips a hidden object *and everything inside it*. (A plain `traverse`
+  // that returns early on `!obj.visible` still walks into the children, so the parts of a
+  // hidden Group, e.g. `Group(parts, at, { hidden: !$showBoard })`, used to be framed and
+  // shadowed while nothing was drawn.)
+  root.traverseVisible((obj) => {
+    // Outline hulls and the contact shadow don't count toward the framing.
+    if (obj.userData.oui3NoBounds) return;
     const mesh = obj as THREE.Mesh;
     if (!mesh.geometry) return;
     if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
