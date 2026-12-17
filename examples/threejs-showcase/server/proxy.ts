@@ -72,16 +72,27 @@ async function generate(req: IncomingMessage, res: ServerResponse): Promise<void
     "cache-control": "no-store",
     "x-model": MODEL,
   });
+  // Send the headers now. Node otherwise holds them until the first res.write(), and the model
+  // thinks silently before its first word (two minutes is normal for Fable at effort high), so
+  // the page would have no sign the request even arrived. With the headers out, the page knows
+  // it was accepted and can show "thinking" with a timer until the program starts to stream.
+  res.flushHeaders();
+  const started = Date.now();
+  const seconds = () => ((Date.now() - started) / 1000).toFixed(0);
+  console.log(`[proxy] asked: ${JSON.stringify(input.prompt.slice(0, 80))}, thinking…`);
   try {
+    let wroteText = false;
     for await (const event of stream) {
       if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+        if (!wroteText) console.log(`[proxy] first text after ${seconds()}s`);
+        wroteText = true;
         res.write(event.delta.text);
       }
     }
     const final = await stream.finalMessage();
     if (final.stop_reason === "refusal") res.write("\n// the model declined this request\n");
     console.log(
-      `[proxy] ${final.model} ${final.stop_reason} in=${final.usage.input_tokens}` +
+      `[proxy] ${final.model} ${final.stop_reason} in ${seconds()}s in=${final.usage.input_tokens}` +
         ` cached=${final.usage.cache_read_input_tokens ?? 0} out=${final.usage.output_tokens}`,
     );
   } catch (error) {

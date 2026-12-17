@@ -73,6 +73,11 @@ Instead of a key in `.env`, you can sign in with `ant auth login`; the SDK picks
 The system prompt is `threeLibrary.prompt(promptOptions)`. The proxy streams the reply back as
 plain text, and the page feeds it to `renderer.update()` chunk by chunk.
 
+The model thinks silently before it writes the first line, and the page shows a "thinking" timer
+until then. How long that takes depends on the model and effort: `claude-fable-5-2` at `high` took
+about two minutes before its first line on a jet-engine prompt. For quick turns while you try
+prompts, keep the default `claude-opus-5-5` at `medium`, or lower the effort.
+
 ### Recording a reply
 
 With the proxy running:

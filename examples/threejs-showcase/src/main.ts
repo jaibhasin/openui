@@ -143,7 +143,18 @@ async function ask(prompt: string) {
   const r = renderer!;
   promptEl.textContent = prompt;
   badge.textContent = "live…";
+  // Clear the previous scene's program so the panel never shows stale text under a new prompt.
+  raw.textContent = "// sending…";
   let text = "";
+  // The model thinks silently before it writes (it can be minutes on a big model at high effort),
+  // so tick a timer in the badge and the stream panel until the first chunk arrives.
+  const started = Date.now();
+  let model = "model";
+  const waiting = setInterval(() => {
+    const s = Math.round((Date.now() - started) / 1000);
+    badge.textContent = `${model} thinking ${s}s`;
+    raw.textContent = `// ${model} is thinking (${s}s). The program streams in once it starts writing.`;
+  }, 1000);
   try {
     const res = await fetch("/api/generate", {
       method: "POST",
@@ -152,17 +163,23 @@ async function ask(prompt: string) {
       signal: abort.signal,
     });
     if (!res.ok || !res.body) throw new Error(`proxy answered ${res.status}`);
-    badge.textContent = res.headers.get("x-model") ?? "live";
+    model = res.headers.get("x-model") ?? "live";
     const decoder = new TextDecoder();
     const reader = res.body.getReader();
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
+      if (!text) {
+        clearInterval(waiting);
+        badge.textContent = model;
+      }
       text += decoder.decode(value, { stream: true });
       raw.textContent = text;
       raw.scrollTop = raw.scrollHeight;
       r.update(text, true);
     }
+    // An empty reply means the proxy hit an API error after accepting; it logs the reason.
+    if (!text) throw new Error("the model sent nothing back; see the proxy terminal for why");
     r.update(text, false);
     current = text;
     history.push({ role: "user", content: prompt }, { role: "assistant", content: text });
@@ -170,6 +187,8 @@ async function ask(prompt: string) {
     if (abort.signal.aborted) return;
     badge.textContent = "live mode unavailable";
     raw.textContent = `${text}\n\n// ${String(error)}\n// Start the proxy: pnpm --filter threejs-showcase proxy`;
+  } finally {
+    clearInterval(waiting);
   }
 }
 
