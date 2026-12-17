@@ -10,23 +10,80 @@
  * The system prompt is the library's own: threeLibrary.prompt(promptOptions), so the model is
  * taught exactly the components the renderer has.
  *
+ * Every finished reply is also saved to recordings/live/ as a replayable recording (saveReply).
+ *
  * Run: pnpm --filter threejs-showcase proxy   (builds the package, then starts this file)
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { promptOptions, threeLibrary } from "@openuidev/threejs-lang";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { fileURLToPath } from "node:url";
 
 const MODEL = process.env.THREEJS_MODEL || "claude-opus-5-5";
 const EFFORT = (process.env.THREEJS_EFFORT || "medium") as "low" | "medium" | "high";
 const PORT = Number(process.env.PORT) || 8787;
 
 const SYSTEM = threeLibrary.prompt(promptOptions);
+/** Where finished replies are saved (see saveReply). Trailing slash: file names resolve inside it. */
+const SAVE_DIR = new URL("../recordings/live/", import.meta.url);
 const client = new Anthropic();
 
 interface GenerateRequest {
   prompt: string;
   /** Earlier turns: the user's prompts and the model's programs, oldest first. */
   history?: { role: "user" | "assistant"; content: string }[];
+}
+
+/** One streamed piece of the reply and when it arrived (ms), as replay.ts expects. */
+interface Chunk {
+  t: number;
+  text: string;
+}
+
+/**
+ * Save a finished reply so a paid answer is never lost, in the recording format the page replays:
+ *
+ *   recordings/live/2026-12-17-153012-how-a-fighter-jet-engine-works.json
+ *   { title, prompt, model, chunks: [{ t, text }, …] }
+ *
+ * The files go in recordings/live/, not recordings/, on purpose: the page loads recordings/*.json
+ * at build time, so a new file there would make Vite reload the page and wipe the conversation you
+ * are in. To add a reply to the Scene list, move its file up into recordings/ and reload.
+ *
+ * Times start at the first text, not at the request, so a replay doesn't sit through the model's
+ * silent thinking first. A follow-up is saved too, marked in its title; it was written in reply to
+ * the earlier turns, so it may lean on them.
+ */
+function saveReply(input: GenerateRequest, model: string, chunks: Chunk[]): void {
+  try {
+    const first = chunks[0]!.t;
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const stamp =
+      `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-` +
+      `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+    const slug =
+      input.prompt
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 50) || "reply";
+    const followUp = input.history?.length ? " (follow-up)" : "";
+    const recording = {
+      title: `${input.prompt.slice(0, 60)}${followUp}`,
+      prompt: input.prompt,
+      model,
+      chunks: chunks.map((c) => ({ t: c.t - first, text: c.text })),
+    };
+    mkdirSync(SAVE_DIR, { recursive: true });
+    const file = new URL(`${stamp}-${slug}.json`, SAVE_DIR);
+    writeFileSync(file, JSON.stringify(recording, null, 1) + "\n");
+    console.info(`[proxy] saved ${fileURLToPath(file)}`);
+  } catch (error) {
+    // Saving is a convenience; never let it break the reply the page already has.
+    console.error("[proxy] could not save the reply", error);
+  }
 }
 
 async function readJson(req: IncomingMessage): Promise<GenerateRequest> {
@@ -79,22 +136,24 @@ async function generate(req: IncomingMessage, res: ServerResponse): Promise<void
   res.flushHeaders();
   const started = Date.now();
   const seconds = () => ((Date.now() - started) / 1000).toFixed(0);
-  console.log(`[proxy] asked: ${JSON.stringify(input.prompt.slice(0, 80))}, thinking…`);
+  console.info(`[proxy] asked: ${JSON.stringify(input.prompt.slice(0, 80))}, thinking…`);
   try {
-    let wroteText = false;
+    // Every text delta, with when it arrived, so the finished reply can be saved for replay.
+    const chunks: Chunk[] = [];
     for await (const event of stream) {
       if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
-        if (!wroteText) console.log(`[proxy] first text after ${seconds()}s`);
-        wroteText = true;
+        if (!chunks.length) console.info(`[proxy] first text after ${seconds()}s`);
+        chunks.push({ t: Date.now() - started, text: event.delta.text });
         res.write(event.delta.text);
       }
     }
     const final = await stream.finalMessage();
     if (final.stop_reason === "refusal") res.write("\n// the model declined this request\n");
-    console.log(
+    console.info(
       `[proxy] ${final.model} ${final.stop_reason} in ${seconds()}s in=${final.usage.input_tokens}` +
         ` cached=${final.usage.cache_read_input_tokens ?? 0} out=${final.usage.output_tokens}`,
     );
+    if (chunks.length) saveReply(input, final.model, chunks);
   } catch (error) {
     if (error instanceof Anthropic.AuthenticationError) {
       console.error("[proxy] no valid credentials: set ANTHROPIC_API_KEY or run `ant auth login`");
@@ -120,4 +179,4 @@ createServer((req, res) => {
   } else {
     res.writeHead(404).end();
   }
-}).listen(PORT, () => console.log(`[proxy] ${MODEL} on http://localhost:${PORT}`));
+}).listen(PORT, () => console.info(`[proxy] ${MODEL} on http://localhost:${PORT}`));
