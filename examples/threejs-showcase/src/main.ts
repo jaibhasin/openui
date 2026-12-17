@@ -266,4 +266,38 @@ $("replay").addEventListener("click", () => {
   history.length = 0;
   play();
 });
+
+const codeButton = $<HTMLButtonElement>("code");
+const drawer = $("drawer");
+function setProgramOpen(open: boolean) {
+  drawer.hidden = !open;
+  codeButton.setAttribute("aria-expanded", String(open));
+}
+codeButton.addEventListener("click", () => setProgramOpen(drawer.hidden));
+
+function setPresent(on: boolean) {
+  document.body.classList.toggle("is-present", on);
+  $("exit-present").hidden = !on;
+  // Leave focus on the hidden dock button, so the corner control stays invisible until hovered.
+  if (on && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+}
+$("present").addEventListener("click", () => setPresent(true));
+$("exit-present").addEventListener("click", () => setPresent(false));
+
+document.addEventListener("keydown", (event) => {
+  const typing = event.target instanceof HTMLElement && event.target.closest("input, textarea");
+  if (event.key === "Escape") {
+    setPresent(false);
+    return;
+  }
+  if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
+  if (event.key === "f" || event.key === "F") {
+    setPresent(!document.body.classList.contains("is-present"));
+  }
+  if (event.key === "r" || event.key === "R") {
+    history.length = 0;
+    play();
+  }
+});
+
 play();

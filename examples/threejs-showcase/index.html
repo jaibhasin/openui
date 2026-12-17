@@ -3,49 +3,67 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>threejs-lang showcase</title>
+    <title>threejs-lang</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Instrument+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <header class="bar">
-      <strong>threejs-lang</strong>
-      <label
-        >Scene
-        <select id="scene"></select
-      ></label>
-      <button id="replay">Replay</button>
-      <label
-        >Speed
-        <select id="speed">
-          <option value="1">1×</option>
-          <option value="2">2×</option>
-          <option value="4">4×</option>
-          <option value="5" selected>5×</option>
-        </select>
-      </label>
-      <form id="live" class="live">
-        <input id="ask" placeholder="Ask the live model… (needs pnpm proxy)" autocomplete="off" />
-        <button type="submit">Ask</button>
-      </form>
-      <span id="badge" class="badge"></span>
-    </header>
-    <main class="layout">
-      <section id="stage" class="stage"></section>
-      <aside class="side">
-        <h3>Prompt</h3>
-        <p id="prompt" class="prompt"></p>
-        <h3>Stream</h3>
-        <pre id="raw" class="raw"></pre>
-        <h3>Host events</h3>
-        <pre id="events" class="raw events"></pre>
-        <h3>Patch</h3>
-        <p class="hint">
-          Statements to replace, e.g. a new material for one part. Streamed, then merged.
-        </p>
-        <textarea id="patch" class="patch" rows="3" spellcheck="false"></textarea>
-        <button id="apply-patch">Stream patch</button>
-      </aside>
-    </main>
+    <section id="stage" class="stage" aria-label="Scene"></section>
+
+    <aside id="drawer" class="drawer" hidden>
+      <div class="drawer-grid">
+        <section class="drawer-program">
+          <h2>Program</h2>
+          <pre id="raw" class="raw"></pre>
+        </section>
+        <section class="drawer-tools">
+          <h2>Events</h2>
+          <pre id="events" class="raw events"></pre>
+          <h2>Patch</h2>
+          <p class="hint">One statement to replace. It streams, then merges into the scene.</p>
+          <textarea id="patch" class="patch" rows="3" spellcheck="false"></textarea>
+          <button id="apply-patch" type="button">Stream patch</button>
+        </section>
+      </div>
+    </aside>
+
+    <footer class="dock">
+      <p id="prompt" class="prompt"></p>
+      <div class="dock-row">
+        <span class="mark">threejs-lang</span>
+        <label class="field">
+          <span>Scene</span>
+          <select id="scene"></select>
+        </label>
+        <button id="replay" type="button">Replay</button>
+        <label class="field">
+          <span>Speed</span>
+          <select id="speed">
+            <option value="1">1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+            <option value="5" selected>5×</option>
+          </select>
+        </label>
+        <form id="live" class="live">
+          <input id="ask" placeholder="Ask for a scene" autocomplete="off" />
+          <button type="submit">Ask</button>
+        </form>
+        <span id="badge" class="badge"></span>
+        <button id="code" type="button" aria-expanded="false" aria-controls="drawer">Program</button>
+        <button id="present" type="button" title="Hide the controls. Press Esc to bring them back.">
+          Present
+        </button>
+      </div>
+    </footer>
+
+    <button id="exit-present" class="exit-present" type="button" hidden>Show controls</button>
+
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
