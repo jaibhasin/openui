@@ -31,8 +31,8 @@ const extended = uiLibrary.extend({
   },
 });
 
-/** The groups shown in threeLibrary's prompt: the UI's, then the scene's. */
-export const threeGroups = [...(uiLibrary.componentGroups ?? []), ...sceneGroups];
+/** The groups shown in threeLibrary's prompt: 3D scene and sketch first, supporting UI after. */
+export const threeGroups = [...sceneGroups, ...(uiLibrary.componentGroups ?? [])];
 
 /**
  * `extend` keeps the base library's component groups, so the scene components would be listed
