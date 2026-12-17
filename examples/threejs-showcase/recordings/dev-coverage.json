@@ -1,0 +1,571 @@
+{
+  "title": "Dev: spec coverage (hand-written)",
+  "prompt": "show me a circuit board I can poke at",
+  "model": "none — hand-written dev sample",
+  "chunks": [
+    {
+      "t": 0,
+      "text": "root = S"
+    },
+    {
+      "t": 43,
+      "text": "tack([tit"
+    },
+    {
+      "t": 88,
+      "text": "le, Card(\"Ci"
+    },
+    {
+      "t": 108,
+      "text": "rcuit board"
+    },
+    {
+      "t": 152,
+      "text": "\", [fig"
+    },
+    {
+      "t": 192,
+      "text": ", co"
+    },
+    {
+      "t": 217,
+      "text": "ntrol"
+    },
+    {
+      "t": 248,
+      "text": "s]), links,"
+    },
+    {
+      "t": 275,
+      "text": " Sparkline"
+    },
+    {
+      "t": 312,
+      "text": "([1, "
+    },
+    {
+      "t": 350,
+      "text": "2, 3])]"
+    },
+    {
+      "t": 370,
+      "text": ")\ntitle"
+    },
+    {
+      "t": 403,
+      "text": " = Text("
+    },
+    {
+      "t": 428,
+      "text": "\"Tap a par"
+    },
+    {
+      "t": 453,
+      "text": "t, or"
+    },
+    {
+      "t": 477,
+      "text": " pull the b"
+    },
+    {
+      "t": 501,
+      "text": "oard a"
+    },
+    {
+      "t": 521,
+      "text": "part"
+    },
+    {
+      "t": 547,
+      "text": "\", \"hea"
+    },
+    {
+      "t": 572,
+      "text": "ding\")"
+    },
+    {
+      "t": 601,
+      "text": "\nfig = Fi"
+    },
+    {
+      "t": 627,
+      "text": "gure(\"Board\""
+    },
+    {
+      "t": 668,
+      "text": ", [boar"
+    },
+    {
+      "t": 693,
+      "text": "d, lChi"
+    },
+    {
+      "t": 725,
+      "text": "p, lPins"
+    },
+    {
+      "t": 745,
+      "text": "], {heigh"
+    },
+    {
+      "t": 778,
+      "text": "t: 300"
+    },
+    {
+      "t": 802,
+      "text": ", tilt: "
+    },
+    {
+      "t": 824,
+      "text": "35})\nboar"
+    },
+    {
+      "t": 853,
+      "text": "d = "
+    },
+    {
+      "t": 892,
+      "text": "Group([pc"
+    },
+    {
+      "t": 914,
+      "text": "b, chip,"
+    },
+    {
+      "t": 945,
+      "text": " pins], "
+    },
+    {
+      "t": 980,
+      "text": "[0, 0, 0]"
+    },
+    {
+      "t": 1005,
+      "text": ", {explode:"
+    },
+    {
+      "t": 1040,
+      "text": " $expl"
+    },
+    {
+      "t": 1061,
+      "text": "ode, hid"
+    },
+    {
+      "t": 1081,
+      "text": "den: !$sh"
+    },
+    {
+      "t": 1113,
+      "text": "owBo"
+    },
+    {
+      "t": 1150,
+      "text": "ard})\npcb "
+    },
+    {
+      "t": 1181,
+      "text": "= Box([1.6"
+    },
+    {
+      "t": 1219,
+      "text": ", 0."
+    },
+    {
+      "t": 1253,
+      "text": "06, "
+    },
+    {
+      "t": 1295,
+      "text": "1], [0"
+    },
+    {
+      "t": 1334,
+      "text": ", 0, 0]"
+    },
+    {
+      "t": 1357,
+      "text": ", \"pain"
+    },
+    {
+      "t": 1391,
+      "text": "t:#2F6B3A"
+    },
+    {
+      "t": 1427,
+      "text": "\")\nchip ="
+    },
+    {
+      "t": 1463,
+      "text": " Box([0."
+    },
+    {
+      "t": 1507,
+      "text": "4, 0.08, 0."
+    },
+    {
+      "t": 1530,
+      "text": "4], [0, 0"
+    },
+    {
+      "t": 1559,
+      "text": ".07,"
+    },
+    {
+      "t": 1592,
+      "text": " 0], "
+    },
+    {
+      "t": 1618,
+      "text": "\"black\", "
+    },
+    {
+      "t": 1654,
+      "text": "{name: \"c"
+    },
+    {
+      "t": 1678,
+      "text": "hip\"}, @T"
+    },
+    {
+      "t": 1706,
+      "text": "oAssistant(\""
+    },
+    {
+      "t": 1728,
+      "text": "Tell me "
+    },
+    {
+      "t": 1769,
+      "text": "about the"
+    },
+    {
+      "t": 1798,
+      "text": " chip\""
+    },
+    {
+      "t": 1843,
+      "text": "))\npi"
+    },
+    {
+      "t": 1883,
+      "text": "ns = @"
+    },
+    {
+      "t": 1926,
+      "text": "Each([0,"
+    },
+    {
+      "t": 1961,
+      "text": " 1, 2,"
+    },
+    {
+      "t": 2004,
+      "text": " 3, "
+    },
+    {
+      "t": 2026,
+      "text": "4, 5], \"i\", "
+    },
+    {
+      "t": 2058,
+      "text": "Cyl("
+    },
+    {
+      "t": 2085,
+      "text": "0.02, 0.1"
+    },
+    {
+      "t": 2113,
+      "text": "2, [i * 0.1"
+    },
+    {
+      "t": 2153,
+      "text": "8 - 0.45, "
+    },
+    {
+      "t": 2177,
+      "text": "0.09"
+    },
+    {
+      "t": 2217,
+      "text": ", 0."
+    },
+    {
+      "t": 2262,
+      "text": "42], \"gold\""
+    },
+    {
+      "t": 2292,
+      "text": "))\nlChi"
+    },
+    {
+      "t": 2316,
+      "text": "p = La"
+    },
+    {
+      "t": 2356,
+      "text": "bel(chip, "
+    },
+    {
+      "t": 2379,
+      "text": "\"proce"
+    },
+    {
+      "t": 2412,
+      "text": "ssor (tap"
+    },
+    {
+      "t": 2436,
+      "text": " it)"
+    },
+    {
+      "t": 2469,
+      "text": "\")\nlPins"
+    },
+    {
+      "t": 2493,
+      "text": " = Label(pi"
+    },
+    {
+      "t": 2532,
+      "text": "ns, \"h"
+    },
+    {
+      "t": 2568,
+      "text": "eader pins\""
+    },
+    {
+      "t": 2603,
+      "text": ")\ncontrol"
+    },
+    {
+      "t": 2638,
+      "text": "s = Stac"
+    },
+    {
+      "t": 2667,
+      "text": "k([explode,"
+    },
+    {
+      "t": 2699,
+      "text": " showB"
+    },
+    {
+      "t": 2722,
+      "text": "oard, rese"
+    },
+    {
+      "t": 2759,
+      "text": "t], \"r"
+    },
+    {
+      "t": 2799,
+      "text": "ow\")\nexplod"
+    },
+    {
+      "t": 2829,
+      "text": "e = Sl"
+    },
+    {
+      "t": 2851,
+      "text": "ider(\"explo"
+    },
+    {
+      "t": 2879,
+      "text": "de\", 0, 1, 0"
+    },
+    {
+      "t": 2924,
+      "text": ".01, $explod"
+    },
+    {
+      "t": 2960,
+      "text": "e, \"Explo"
+    },
+    {
+      "t": 2982,
+      "text": "de\")\nshow"
+    },
+    {
+      "t": 3024,
+      "text": "Boar"
+    },
+    {
+      "t": 3068,
+      "text": "d = Togg"
+    },
+    {
+      "t": 3099,
+      "text": "le(\"showBoar"
+    },
+    {
+      "t": 3141,
+      "text": "d\", \"Sho"
+    },
+    {
+      "t": 3176,
+      "text": "w board\""
+    },
+    {
+      "t": 3220,
+      "text": ", $showB"
+    },
+    {
+      "t": 3250,
+      "text": "oard)\n"
+    },
+    {
+      "t": 3288,
+      "text": "rese"
+    },
+    {
+      "t": 3323,
+      "text": "t = Button(\""
+    },
+    {
+      "t": 3367,
+      "text": "Reset\", "
+    },
+    {
+      "t": 3397,
+      "text": "@Reset($"
+    },
+    {
+      "t": 3431,
+      "text": "explode,"
+    },
+    {
+      "t": 3467,
+      "text": " $showBoa"
+    },
+    {
+      "t": 3498,
+      "text": "rd), \"se"
+    },
+    {
+      "t": 3538,
+      "text": "condary\")"
+    },
+    {
+      "t": 3581,
+      "text": "\nlinks = S"
+    },
+    {
+      "t": 3612,
+      "text": "tack(["
+    },
+    {
+      "t": 3654,
+      "text": "Button(\"Exp"
+    },
+    {
+      "t": 3685,
+      "text": "lain\", Ac"
+    },
+    {
+      "t": 3721,
+      "text": "tion(["
+    },
+    {
+      "t": 3757,
+      "text": "@ToAss"
+    },
+    {
+      "t": 3783,
+      "text": "istant(\"E"
+    },
+    {
+      "t": 3818,
+      "text": "xplain h"
+    },
+    {
+      "t": 3860,
+      "text": "ow a "
+    },
+    {
+      "t": 3903,
+      "text": "PCB is mad"
+    },
+    {
+      "t": 3928,
+      "text": "e\")])), Butt"
+    },
+    {
+      "t": 3969,
+      "text": "on(\"Datash"
+    },
+    {
+      "t": 3998,
+      "text": "eet\", @OpenU"
+    },
+    {
+      "t": 4042,
+      "text": "rl(\"http"
+    },
+    {
+      "t": 4085,
+      "text": "s://"
+    },
+    {
+      "t": 4111,
+      "text": "en.wik"
+    },
+    {
+      "t": 4149,
+      "text": "ipedia.org/"
+    },
+    {
+      "t": 4188,
+      "text": "wiki/P"
+    },
+    {
+      "t": 4215,
+      "text": "rinted"
+    },
+    {
+      "t": 4255,
+      "text": "_cir"
+    },
+    {
+      "t": 4290,
+      "text": "cuit_bo"
+    },
+    {
+      "t": 4315,
+      "text": "ard\""
+    },
+    {
+      "t": 4339,
+      "text": "), \"s"
+    },
+    {
+      "t": 4369,
+      "text": "econda"
+    },
+    {
+      "t": 4404,
+      "text": "ry\")], "
+    },
+    {
+      "t": 4441,
+      "text": "\"row"
+    },
+    {
+      "t": 4474,
+      "text": "\")\n$explode"
+    },
+    {
+      "t": 4505,
+      "text": " = 0\n$show"
+    },
+    {
+      "t": 4546,
+      "text": "Board"
+    },
+    {
+      "t": 4584,
+      "text": " = true"
+    }
+  ]
+}

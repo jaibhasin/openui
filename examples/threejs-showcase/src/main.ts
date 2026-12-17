@@ -47,12 +47,38 @@ const SAMPLE_PATCHES: Record<string, string> = {
   "dev-sketch": 'cdn = Node("CDN edge (cached)", [150, 156], [110, 34], "mint")',
 };
 
+const eventsEl = $("events");
+function logEvent(line: string) {
+  eventsEl.textContent = `${line}\n${eventsEl.textContent ?? ""}`
+    .split("\n")
+    .slice(0, 12)
+    .join("\n");
+}
+
 function newRenderer(): ThreeRenderer {
+  eventsEl.textContent = "";
   return createRenderer(stage, {
     library: threeLibrary,
     toolProvider: demoTools,
     resolveImage,
-    onError: (errors) => errors.length && console.warn("[showcase] errors", errors),
+    // What a host receives: @ToAssistant would send a chat message, @OpenUrl opens a tab.
+    onAction: (event) => {
+      if (event.type === "continue_conversation") {
+        // A chat host would send this as the user's next message; here it fills the Ask box.
+        $<HTMLInputElement>("ask").value = event.humanFriendlyMessage;
+        logEvent(`continue_conversation: "${event.humanFriendlyMessage}"`);
+        return;
+      }
+      logEvent(`${event.type}: ${JSON.stringify(event.params ?? {})}`);
+      if (event.type === "open_url" && typeof event.params?.url === "string") {
+        window.open(event.params.url, "_blank", "noopener");
+      }
+    },
+    onError: (errors) => {
+      if (!errors.length) return;
+      console.warn("[showcase] errors", errors);
+      for (const e of errors) logEvent(`error ${e.source}/${e.code}: ${e.message}`);
+    },
   });
 }
 
