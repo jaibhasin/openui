@@ -31,7 +31,7 @@ import * as THREE from "three";
 import type { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { z } from "zod/v4";
 import { defineComponent, type ThreeComponent } from "../../library";
-import { tween } from "../../loop/tween";
+import { prefersReducedMotion, tween } from "../../loop/tween";
 import type { RenderContext } from "../../reconciler/context";
 import { measureParts } from "../autoFrame";
 import type { FigureHandle } from "../Figure";
@@ -61,6 +61,11 @@ type LabelProps = z.infer<typeof labelProps>;
 export const LABEL_GAP_EM = 1.9;
 /** How long a tag takes to type one letter while streaming (quick, but still read as typing). */
 export const LABEL_TYPE_MS = 22;
+/**
+ * Per-frame blend toward the true anchor and tag slot while parts move or spin. Lower = steadier
+ * text, higher = tighter tracking.
+ */
+export const LABEL_LAYOUT_SMOOTH = 0.24;
 const FONT_PX = 15;
 const SIDE_MARGIN_PX = 28;
 const EDGE_PX = 6;
@@ -85,6 +90,11 @@ export interface LabelInstance {
   unsubscribe: () => void;
   stopGrow: () => void;
   stopTyping: () => void;
+  /** Smoothed anchor and screen coords so tags don't shake when the target spins. */
+  smoothAnchor: THREE.Vector3 | null;
+  smoothAx: number;
+  smoothAy: number;
+  layoutTargetId: string | undefined;
 }
 
 /** Labels per Figure, laid out together. */
@@ -140,6 +150,10 @@ const label: ThreeComponent<LabelProps, LabelInstance> = {
       unsubscribe: () => {},
       stopGrow: () => {},
       stopTyping: () => {},
+      smoothAnchor: null,
+      smoothAx: 0,
+      smoothAy: 0,
+      layoutTargetId: undefined,
     };
     // When parts appear or disappear (streaming, edits), re-check the target.
     inst.unsubscribe = ctx.parts.subscribe(() => refresh(inst));
@@ -157,7 +171,9 @@ const label: ThreeComponent<LabelProps, LabelInstance> = {
     inst.text = text;
     inst.typed = inst.ctx.view.isStreaming || typing ? same : text.length;
     inst.tag.textContent = text.slice(0, inst.typed);
-    inst.targetId = idOf(props.target);
+    const nextTarget = idOf(props.target);
+    if (nextTarget !== inst.targetId) resetLayoutSmooth(inst);
+    inst.targetId = nextTarget;
     const options = labelOptionsSchema.safeParse(props.options ?? {});
     inst.side = (options.success && options.data.side) || "auto";
     // Above/below tags need room over and under the object; the Figure reads this to frame.
@@ -210,6 +226,7 @@ function refresh(inst: LabelInstance) {
     });
   } else if (!show) {
     inst.shown = false;
+    resetLayoutSmooth(inst);
   }
   inst.el.hidden = !show;
   if (show) typeOn(inst);
@@ -238,7 +255,34 @@ function typeOn(inst: LabelInstance) {
   });
 }
 
-/** The anchor: the target's box centre, moved to the box face nearest the camera. */
+/** True when the target or anything inside it is driven by a Group's `spin` (spinner node). */
+function spinsWithTarget(target: THREE.Object3D): boolean {
+  if (target.name === "spinner") return true;
+  let spinning = false;
+  target.traverse((o) => {
+    if (o.name === "spinner") spinning = true;
+  });
+  if (spinning) return true;
+  for (let o: THREE.Object3D | null = target.parent; o; o = o.parent) {
+    if (o.name === "spinner") return true;
+  }
+  return false;
+}
+
+function resetLayoutSmooth(inst: LabelInstance) {
+  inst.smoothAnchor = null;
+  inst.layoutTargetId = undefined;
+}
+
+/** Blend a smoothed value toward `to` once per layout pass. */
+function smoothScalar(from: number, to: number, t: number): number {
+  return from + (to - from) * t;
+}
+
+/**
+ * The anchor: the target's box centre, on the nearest box face toward the camera.
+ * Under a spinning Group we keep the centre so the face does not hop as the mesh turns.
+ */
 function anchorOf(target: THREE.Object3D, camera: THREE.Camera): THREE.Vector3 | null {
   const box = measureParts(target, false);
   if (box.isEmpty()) {
@@ -246,6 +290,7 @@ function anchorOf(target: THREE.Object3D, camera: THREE.Camera): THREE.Vector3 |
     return target.getWorldPosition(new THREE.Vector3());
   }
   const centre = box.getCenter(new THREE.Vector3());
+  if (spinsWithTarget(target)) return centre;
   const camPos = camera.getWorldPosition(new THREE.Vector3());
   let best = centre;
   let bestDist = Infinity;
@@ -261,6 +306,27 @@ function anchorOf(target: THREE.Object3D, camera: THREE.Camera): THREE.Vector3 |
     }
   }
   return best;
+}
+
+/** Ease the anchor toward the live point so callout text stays readable while parts move. */
+function smoothLayoutPoint(
+  inst: LabelInstance,
+  anchor: THREE.Vector3,
+  screenX: number,
+  screenY: number,
+): { anchor: THREE.Vector3; ax: number; ay: number } {
+  const t = prefersReducedMotion() ? 1 : LABEL_LAYOUT_SMOOTH;
+  if (inst.layoutTargetId !== inst.targetId || !inst.smoothAnchor) {
+    inst.layoutTargetId = inst.targetId;
+    inst.smoothAnchor = anchor.clone();
+    inst.smoothAx = screenX;
+    inst.smoothAy = screenY;
+    return { anchor: inst.smoothAnchor, ax: screenX, ay: screenY };
+  }
+  inst.smoothAnchor.lerp(anchor, t);
+  inst.smoothAx = smoothScalar(inst.smoothAx, screenX, t);
+  inst.smoothAy = smoothScalar(inst.smoothAy, screenY, t);
+  return { anchor: inst.smoothAnchor, ax: inst.smoothAx, ay: inst.smoothAy };
 }
 
 /** World point → viewport pixels (origin top-left). */
@@ -319,15 +385,16 @@ export function layoutLabels(figure: FigureHandle): void {
     const seen = isShown(target);
     inst.el.hidden = !seen;
     if (!seen) continue;
-    const anchor = anchorOf(target, camera);
-    if (!anchor) continue;
-    // Place the CSS2DObject (in its parent's space) on the anchor.
+    const rawAnchor = anchorOf(target, camera);
+    if (!rawAnchor) continue;
+    const rawScreen = toScreen(rawAnchor, camera, w, h);
+    const { anchor, ax, ay } = smoothLayoutPoint(inst, rawAnchor, rawScreen.x, rawScreen.y);
+    // Place the CSS2DObject (in its parent's space) on the smoothed anchor.
     obj.parent?.updateWorldMatrix(true, false);
     obj.position.copy(obj.parent ? obj.parent.worldToLocal(anchor.clone()) : anchor);
     const side = inst.side === "auto" ? figure.sideOf(anchor) : inst.side;
-    const s = toScreen(anchor, camera, w, h);
-    sides[side].push({ inst, obj, ax: s.x, ay: s.y, y: s.y });
-    if (side === "above" || side === "below") sides[side].at(-1)!.y = s.x; // spread along x
+    sides[side].push({ inst, obj, ax, ay, y: ay });
+    if (side === "above" || side === "below") sides[side].at(-1)!.y = ax; // spread along x
   }
 
   const gap = LABEL_GAP_EM * FONT_PX;
