@@ -1,6 +1,5 @@
 // Every recording in recordings/ must render with threeLibrary without errors, streamed chunk by
-// chunk as the page replays it. dev-coverage is the one exception: its unknown `Sparkline` is the
-// error-recovery demo, so that error (and only that one) is expected there.
+// chunk as the page replays it.
 import { createNoopBackend, createRenderer, threeLibrary } from "@openuidev/threejs-lang";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { replay, type Recording } from "../replay";
@@ -19,7 +18,7 @@ const recordings = Object.entries(
     ] as const,
 );
 
-const expected: Record<string, RegExp[]> = { "dev-coverage": [/Sparkline/] };
+const expected: Record<string, RegExp[]> = {};
 
 describe("recordings", () => {
   it("finds the recordings", () => {

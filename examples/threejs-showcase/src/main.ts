@@ -49,9 +49,8 @@ let stopPatch: (() => void) | null = null;
 
 /** A starting patch for each sample: something small worth changing. */
 const SAMPLE_PATCHES: Record<string, string> = {
-  "dev-cutaway": 'turn = Torus(0.22, 0.012, [0, 0, 0], "glow:#D64545", {rotate: [0, 0, 90]})',
-  "dev-ui-3d": 'cap = Box([0.9, 0.32, 0.9], [0, 0.95, 0], "paint:#5E8DB5", {bevel: 0.12})',
-  "dev-sketch": 'leaf = Node("Leaf (chloroplasts)", [170, 93], [130, 34], "mint")',
+  "mechanical-watch":
+    'caseRing = Cyl(1.55, 0.42, [0, 0.03, 0], "gold", {inner: 1.43, arc: 250, bevel: 0.025})',
 };
 
 const eventsEl = $("events");
@@ -115,6 +114,7 @@ function play() {
   playing?.stop();
   typing?.stop();
   stopPatch?.();
+  liveAbort?.abort();
   renderer?.dispose();
   const entry = recordings.find((r) => r.name === sceneSelect.value) ?? recordings[0];
   if (!entry) return;
