@@ -1,7 +1,7 @@
 // Tests for camera fitting: a box must end up fully inside the view frustum.
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { fitCamera, measureParts } from "../scene/autoFrame";
+import { fitCamera, measurePartCorners, measureParts } from "../scene/autoFrame";
 
 function corners(box: THREE.Box3): THREE.Vector3[] {
   const out: THREE.Vector3[] = [];
@@ -106,5 +106,18 @@ describe("measureParts", () => {
     expect(box.max.x).toBeCloseTo(1);
     expect(mesh.scale.x).toBeCloseTo(0.001);
     expect(root.rotation.y).toBeCloseTo(Math.PI / 4);
+  });
+
+  it("frames a cross-shaped assembly closer with measurePartCorners than with its union AABB", () => {
+    const root = new THREE.Group();
+    // Two slim perpendicular bars: the union AABB has four big empty corners.
+    root.add(new THREE.Mesh(new THREE.BoxGeometry(4, 0.2, 0.3)));
+    root.add(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 4)));
+    const box = measureParts(root);
+    const pts = measurePartCorners(root);
+    const cam = new THREE.PerspectiveCamera(35, 1.8, 0.01, 100);
+    const loose = fitCamera(cam, box, 1.8, 1.05);
+    const tight = fitCamera(cam, box, 1.8, 1.05, undefined, { points: pts });
+    expect(tight.position.length()).toBeLessThan(loose.position.length() * 0.85);
   });
 });

@@ -24,6 +24,12 @@ const DEFAULT_DIRECTION = new THREE.Vector3(0.55, 0.42, 1).normalize();
 export interface FitOptions {
   /** The parts spin about the y axis: fit the cylinder they sweep, not today's box. */
   spinning?: boolean;
+  /**
+   * Per-part world-space corner points (from `measurePartCorners`). Fitting real part corners
+   * instead of the whole scene's outer AABB avoids empty-air padding on cross-shaped objects
+   * (e.g. a watch with straps, an aircraft with wings, a cross-section with a long stem).
+   */
+  points?: readonly THREE.Vector3[];
 }
 
 /**
@@ -60,10 +66,14 @@ export function fitCamera(
   const up = new THREE.Vector3().crossVectors(back, right).normalize();
 
   // A corner at (x, y) across and z toward the camera, seen from distance d, sits at depth d - z;
-  // it is in view when |x| <= (d - z) * tan(h/2) / margin. Solve each corner for the least d.
+  // it is in view when |x| <= (d - z) * tan(h/2) / margin. Solve each point for the least d.
+  const fitPoints =
+    !options.spinning && options.points && options.points.length > 0
+      ? options.points
+      : corners(fitBox);
   let distance = 0;
   const rel = new THREE.Vector3();
-  for (const c of corners(fitBox)) {
+  for (const c of fitPoints) {
     rel.subVectors(c, target);
     const x = Math.abs(rel.dot(right));
     const y = Math.abs(rel.dot(up));
@@ -131,4 +141,39 @@ export function measureParts(root: THREE.Object3D, ignoreRotation = true): THREE
   for (const { obj, scale } of swapped) obj.scale.copy(scale);
   root.updateMatrixWorld(true);
   return box;
+}
+
+/**
+ * The 8 transformed bounding-box corners of every visible part under `root` (at full target scale,
+ * ignoring `root`'s own spin). Much tighter than the 8 corners of the single union AABB for
+ * asymmetric or cross-shaped assemblies.
+ */
+export function measurePartCorners(root: THREE.Object3D, ignoreRotation = true): THREE.Vector3[] {
+  const swapped: { obj: THREE.Object3D; scale: THREE.Vector3 }[] = [];
+  root.traverse((obj) => {
+    const target = obj.userData.oui3TargetScale as THREE.Vector3 | undefined;
+    if (target && !obj.scale.equals(target)) {
+      swapped.push({ obj, scale: obj.scale.clone() });
+      obj.scale.copy(target);
+    }
+  });
+  const rotation = root.rotation.clone();
+  if (ignoreRotation) root.rotation.set(0, 0, 0);
+  root.updateMatrixWorld(true);
+
+  const pts: THREE.Vector3[] = [];
+  root.traverseVisible((obj) => {
+    if (obj.userData.oui3NoBounds) return;
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.geometry) return;
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    const local = mesh.geometry.boundingBox;
+    if (!local || local.isEmpty()) return;
+    for (const c of corners(local)) pts.push(c.applyMatrix4(mesh.matrixWorld));
+  });
+
+  root.rotation.copy(rotation);
+  for (const { obj, scale } of swapped) obj.scale.copy(scale);
+  root.updateMatrixWorld(true);
+  return pts;
 }

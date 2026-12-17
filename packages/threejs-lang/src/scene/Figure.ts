@@ -26,7 +26,7 @@ import { defineComponent, type ThreeComponent } from "../library";
 import { prefersReducedMotion, tween } from "../loop/tween";
 import { createTypewriter, type Typewriter } from "../loop/typewriter";
 import type { RenderContext } from "../reconciler/context";
-import { fitCamera, measureParts } from "./autoFrame";
+import { fitCamera, measurePartCorners, measureParts } from "./autoFrame";
 import { createContactShadow, type ContactShadow } from "./contactShadow";
 import { createOutlineMaterial, setOutlineWidth } from "./outline";
 import { syncOutline, type PartInstance } from "./parts/common";
@@ -109,8 +109,8 @@ interface FigureInstance {
   disposed: boolean;
   /** Store the latest measured bounds (reframe). */
   setBounds(box: THREE.Box3): void;
-  /** How many callout Labels float over this Figure (they need room beside the object). */
-  labelCount(): { sides: number; rows: number };
+  /** Which edges of this Figure hold callout Labels (only those sides reserve room). */
+  labelEdges(): { left: boolean; right: boolean; above: boolean; below: boolean };
   /** Apply a viewport size: camera aspect and the CSS2D layer. */
   resize(width: number, height: number): void;
 }
@@ -251,16 +251,25 @@ const figure: ThreeComponent<FigureProps, FigureInstance> = {
       spin: 0,
     });
     inst.setBounds = (b) => void (bounds = b);
-    inst.labelCount = () => {
-      let sides = 0;
-      let rows = 0;
+    inst.labelEdges = () => {
+      let left = false;
+      let right = false;
+      let above = false;
+      let below = false;
       for (const obj of floating) {
         if (!obj.element.classList.contains("oui3-label")) continue;
         const place = obj.element.dataset.place;
-        if (place === "above" || place === "below") rows++;
-        else sides++;
+        if (place === "above") above = true;
+        else if (place === "below") below = true;
+        else if (place === "left") left = true;
+        else if (place === "right") right = true;
+        else {
+          // `auto` labels can land on either side.
+          left = true;
+          right = true;
+        }
       }
-      return { sides, rows };
+      return { left, right, above, below };
     };
 
     const resize = (width: number, height: number) => {
@@ -409,17 +418,27 @@ function reframe(inst: FigureInstance, ctx: RenderContext): void {
   if (inst.userMoved) return;
 
   const camera = handle.camera;
-  // Callout tags sit beside the object, outside it: when there are any, fit the object into the
-  // middle of the viewport and keep a strip on each side for them.
+  // Reserve label room only on the edges that actually have callout tags, so a scene with
+  // labels on one side (or only above/below) fills more of the viewport.
   const { width, height } = handle.size();
-  const { sides, rows } = inst.labelCount();
-  const room = sides > 0 && width > 0 ? Math.min(LABEL_ROOM_PX, width * 0.22) : 0;
-  // Tags above or below the object take a row of their own over or under it.
-  const rowRoom = rows > 0 && height > 0 ? Math.min(LABEL_ROW_PX, height * 0.18) : 0;
-  const aspect =
-    width > 0 && height > 0 ? (width - 2 * room) / (height - 2 * rowRoom) : camera.aspect;
-  const { position, target } = fitCamera(camera, box, aspect, FRAME_MARGIN, inst.controls.target, {
-    spinning: inst.spin !== 0,
+  const edges = inst.labelEdges();
+  const sideStrip = width > 0 ? Math.min(LABEL_ROOM_PX, width * 0.16) : 0;
+  const rowStrip = height > 0 ? Math.min(LABEL_ROW_PX, height * 0.1) : 0;
+  const usableW =
+    width > 0
+      ? Math.max(1, width - (edges.left ? sideStrip : 0) - (edges.right ? sideStrip : 0))
+      : 1;
+  const usableH =
+    height > 0
+      ? Math.max(1, height - (edges.above ? rowStrip : 0) - (edges.below ? rowStrip : 0))
+      : 1;
+  const aspect = width > 0 && height > 0 ? usableW / usableH : camera.aspect;
+  const margin = height > 0 ? FRAME_MARGIN * (height / usableH) : FRAME_MARGIN;
+  const spinning = inst.spin !== 0;
+  const points = spinning ? undefined : measurePartCorners(handle.root);
+  const { position, target } = fitCamera(camera, box, aspect, margin, inst.controls.target, {
+    spinning,
+    points,
   });
   // Far plane follows the object's size, so huge and tiny objects both render.
   camera.near = Math.max(radius / 1000, 1e-4);
@@ -448,12 +467,12 @@ function reframe(inst: FigureInstance, ctx: RenderContext): void {
   });
 }
 
-/** How much room the object leaves around itself (1.12 = 12%). */
-const FRAME_MARGIN = 1.12;
-/** The strip kept on each side for callout tags, at most (also capped at 22% of the width). */
-const LABEL_ROOM_PX = 150;
-/** The strip kept over and under the object for above/below tags, at most. */
-const LABEL_ROW_PX = 44;
+/** How much room the object leaves around itself (1.05 = 5%). */
+const FRAME_MARGIN = 1.05;
+/** The strip kept on a side that holds callout tags, at most (also capped at 16% of width). */
+const LABEL_ROOM_PX = 110;
+/** The strip kept over or under the object when above/below tags exist, at most (capped at 10%). */
+const LABEL_ROW_PX = 34;
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
