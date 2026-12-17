@@ -45,6 +45,11 @@ export interface ThreeRendererOptions {
   onParseResult?: (result: ParseResult | null) => void;
   /** The host's image search for Photo: a phrase in, an image URL out. */
   resolveImage?: (phrase: string) => Promise<string>;
+  /**
+   * Grow and fade each new part in over 250 ms (default true). Pass false to show parts the
+   * moment they stream in, e.g. for a live model where every millisecond to first sight counts.
+   */
+  enterAnimation?: boolean;
   /** The WebGL backend; tests pass createNoopBackend(). Only the first renderer's is used. */
   gpu?: GpuBackend;
   /** The hand-drawn font stylesheet URL; null loads none. Default: Patrick Hand (Google Fonts). */
@@ -100,6 +105,7 @@ export function createRenderer(
     loop,
     parts: createPartRegistry(),
     resolveImage: opts.resolveImage,
+    enterAnimation: opts.enterAnimation,
   };
   const reconciler: Reconciler = createReconciler(opts.library, base, {
     setRenderError: (owner, failure) => runtime.setRenderError(owner, failure),

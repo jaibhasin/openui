@@ -51,6 +51,8 @@ export interface RenderContext {
   element?: { statementId?: string; componentId?: string; partial?: boolean };
   /** The host's image search, used by Photo for non-URL sources. */
   resolveImage?: (phrase: string) => Promise<string>;
+  /** False: parts appear at once instead of growing in (createRenderer's enterAnimation). */
+  enterAnimation?: boolean;
   /**
    * True for a hidden template (Repeat's part, which is copied, never shown itself): parts then
    * skip their enter animation.

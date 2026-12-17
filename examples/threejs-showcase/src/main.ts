@@ -41,6 +41,8 @@ let playing: { stop(): void } | null = null;
 let typing: Typewriter | null = null;
 /** Replays run at 5× unless the Speed menu says otherwise. */
 const DEFAULT_SPEED = 5;
+/** Live mode: the shortest gap between two scene redraws from the raw stream (a light throttle). */
+const LIVE_SCENE_MS = 50;
 /** The full program on screen (the recording once replayed, then each merged patch). */
 let current = "";
 let stopPatch: (() => void) | null = null;
@@ -60,10 +62,12 @@ function logEvent(line: string) {
     .join("\n");
 }
 
-function newRenderer(): ThreeRenderer {
+/** `live`: parts pop in at once (no grow-in), so a live model's scene shows as early as possible. */
+function newRenderer(live = false): ThreeRenderer {
   eventsEl.textContent = "";
   return createRenderer(stage, {
     library: threeLibrary,
+    enterAnimation: !live,
     toolProvider: demoTools,
     resolveImage,
     // What a host receives: @ToAssistant would send a chat message, @OpenUrl opens a tab.
@@ -87,8 +91,11 @@ function newRenderer(): ThreeRenderer {
   });
 }
 
-/** Pace a new stream into the Stream panel and `r`: letters each frame, the scene 4× a second. */
-function startTyping(r: ThreeRenderer, onDone?: (text: string) => void): Typewriter {
+/**
+ * Pace a new stream into the Stream panel and `r`: letters each frame, the scene 4× a second.
+ * With `r` null the typewriter only feeds the panel (live mode draws the scene itself).
+ */
+function startTyping(r: ThreeRenderer | null, onDone?: (text: string) => void): Typewriter {
   typing?.stop();
   const t = createTypewriter({
     onText: (text) => {
@@ -96,7 +103,7 @@ function startTyping(r: ThreeRenderer, onDone?: (text: string) => void): Typewri
       raw.scrollTop = raw.scrollHeight;
     },
     onRender: (text, isStreaming) => {
-      r.update(text, isStreaming);
+      r?.update(text, isStreaming);
       if (!isStreaming) onDone?.(text);
     },
   });
@@ -163,7 +170,7 @@ async function ask(prompt: string) {
   // A follow-up keeps the scene; a fresh question after a replay starts a new one.
   if (!history.length) {
     renderer?.dispose();
-    renderer = newRenderer();
+    renderer = newRenderer(true);
   }
   const r = renderer!;
   promptEl.textContent = prompt;
@@ -171,7 +178,27 @@ async function ask(prompt: string) {
   // Clear the previous scene's program so the panel never shows stale text under a new prompt.
   raw.textContent = "// sending…";
   let text = "";
-  const t = startTyping(r);
+  // Live: the panel types for display only; the scene is drawn from the raw stream below, so it
+  // never waits for the typing.
+  const t = startTyping(null);
+  // Redraw at most once a frame-ish (LIVE_SCENE_MS), with all the text received so far.
+  let sceneTimer: ReturnType<typeof setTimeout> | null = null;
+  let drawnAt = 0;
+  const drawLive = () => {
+    sceneTimer = null;
+    drawnAt = Date.now();
+    if (!abort.signal.aborted) r.update(text, true);
+  };
+  const scheduleLive = () => {
+    if (sceneTimer) return;
+    const wait = drawnAt + LIVE_SCENE_MS - Date.now();
+    if (wait <= 0) drawLive();
+    else sceneTimer = setTimeout(drawLive, wait);
+  };
+  const stopLive = () => {
+    if (sceneTimer) clearTimeout(sceneTimer);
+    sceneTimer = null;
+  };
   // The model thinks silently before it writes (it can be minutes on a big model at high effort),
   // so tick a timer in the badge and the stream panel until the first chunk arrives.
   const started = Date.now();
@@ -200,16 +227,20 @@ async function ask(prompt: string) {
         badge.textContent = model;
       }
       text += decoder.decode(value, { stream: true });
-      // Typed into the panel a few letters a frame; the scene redraws a few times a second.
+      // Typed into the panel a few letters a frame; the scene draws from the raw text at once.
       t.push(text);
+      scheduleLive();
     }
+    stopLive();
     // An empty reply means the proxy hit an API error after accepting; it logs the reason.
     if (!text) throw new Error("the model sent nothing back; see the proxy terminal for why");
-    // Always draw the final text, once typing has caught up.
+    // Always draw the final text, right away; the panel finishes typing on its own.
+    r.update(text, false);
     t.end();
     current = text;
     history.push({ role: "user", content: prompt }, { role: "assistant", content: text });
   } catch (error) {
+    stopLive();
     if (abort.signal.aborted) return;
     t.stop();
     badge.textContent = "live mode unavailable";
