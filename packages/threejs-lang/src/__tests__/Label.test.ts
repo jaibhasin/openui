@@ -60,4 +60,34 @@ describe("Label", () => {
     const ys = labels(h).map((el) => Number(el.dataset.screenY));
     expect(Math.abs(ys[0]! - ys[1]!)).toBeGreaterThanOrEqual(LABEL_GAP_EM * 15 - 1e-6);
   });
+  it("tints a tag with its tone, and clears it when the tone goes", async () => {
+    h = mount(lib);
+    const src = (opts: string) =>
+      `root = Figure("t", [l, part])\nl = Label(part, "valve"${opts})\npart = Box([0.4, 0.4, 0.4])`;
+    h.update(src(', { tone: "mint" }'));
+    await h.settle();
+    const tag = () => labels(h)[0]!.querySelector<HTMLElement>(".oui3-label-tag")!;
+    expect(tag().dataset.tone).toBe("mint");
+    h.update(src(""));
+    await h.settle();
+    expect(tag().dataset.tone).toBeUndefined();
+  });
+
+  it("puts above tags in one row over the object, spread so they don't overlap", async () => {
+    h = mount(lib);
+    h.update(
+      'root = Figure("t", [p, a, b, c, la, lb, lc])\np = Probe()\na = Box([0.2,0.2,0.2], [-0.02, 0, 0])\nb = Box([0.2,0.2,0.2], [0, 0, 0])\nc = Box([0.2,0.2,0.2], [0.02, 0, 0])\nla = Label(a, "intake fan", { side: "above" })\nlb = Label(b, "compressor", { side: "above" })\nlc = Label(c, "turbine", { side: "above" })',
+    );
+    await h.settle();
+    const els = labels(h);
+    expect(els.every((el) => el.dataset.side === "above")).toBe(true);
+    // One row: every tag at the same height, above its anchor.
+    const tags = els.map((el) => el.querySelector<HTMLElement>(".oui3-label-tag")!);
+    expect(new Set(els.map((el) => el.dataset.screenY)).size).toBe(1);
+    for (const tag of tags) expect(parseFloat(tag.style.top)).toBeLessThan(0);
+    // The anchors are only 0.02 apart, so the tags were pushed apart by at least their widths.
+    const xs = tags.map((tag) => parseFloat(tag.style.left));
+    const span = Math.max(...xs) - Math.min(...xs);
+    expect(span).toBeGreaterThan(60);
+  });
 });

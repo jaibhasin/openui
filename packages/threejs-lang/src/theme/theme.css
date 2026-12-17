@@ -121,3 +121,25 @@
   background: color-mix(in srgb, var(--oui3-paper) 85%, transparent);
   border-radius: 4px;
 }
+/* A toned tag: a pastel fill with a slightly darker outline, to colour-code parts. */
+.oui3-label-tag[data-tone] {
+  background: color-mix(in srgb, var(--oui3-label-tone) 38%, var(--oui3-paper));
+  border: 1px solid color-mix(in srgb, var(--oui3-label-tone) 75%, var(--oui3-ink));
+  padding: 1px 8px;
+  border-radius: 6px;
+}
+.oui3-label-tag[data-tone="sky"] {
+  --oui3-label-tone: var(--oui3-sky);
+}
+.oui3-label-tag[data-tone="mint"] {
+  --oui3-label-tone: var(--oui3-mint);
+}
+.oui3-label-tag[data-tone="peach"] {
+  --oui3-label-tone: var(--oui3-peach);
+}
+.oui3-label-tag[data-tone="lilac"] {
+  --oui3-label-tone: var(--oui3-lilac);
+}
+.oui3-label-tag[data-tone="lemon"] {
+  --oui3-label-tone: var(--oui3-lemon);
+}

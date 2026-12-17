@@ -13,7 +13,10 @@
  * element's origin; the line and tag are offset from there in screen pixels.
  *
  * All Labels of a Figure are laid out together each frame, so tags on the same side are spread
- * at least 1.6 em apart instead of piling up.
+ * at least 1.6 em apart instead of piling up. `side: "above"` / `"below"` puts the tag over or
+ * under the object on a vertical leader instead, in a row spread so tags don't overlap: the
+ * cutaway-poster look for long objects (an engine, a train, a pipeline). `tone` tints the tag
+ * with one of the theme's pastels so related parts can share a colour.
  *
  * Targets are found through the part registry (ctx.parts) by the target's statement id. A target
  * that hasn't streamed in yet, or was deleted by an edit, simply hides the Label.
@@ -30,8 +33,12 @@ import type { FigureHandle } from "../Figure";
 
 const labelOptionsSchema = z.object({
   /** Which side the tag goes on (default auto: the side of the object the part is on). */
-  side: z.enum(["left", "right", "auto"]).optional(),
+  side: z.enum(["left", "right", "above", "below", "auto"]).optional(),
+  /** A pastel fill for the tag, to colour-code parts (default: plain paper). */
+  tone: z.enum(["sky", "mint", "peach", "lilac", "lemon"]).optional(),
 });
+
+type Side = "left" | "right" | "above" | "below";
 
 const labelProps = z.object({
   /** The part to point at (a statement name, e.g. `chip`). */
@@ -46,6 +53,8 @@ export const LABEL_GAP_EM = 1.6;
 const FONT_PX = 15;
 const SIDE_MARGIN_PX = 28;
 const EDGE_PX = 6;
+/** Minimum gap between two tags in an above/below row. */
+const TAG_GAP_PX = 10;
 
 export interface LabelInstance {
   el: HTMLElement;
@@ -55,7 +64,7 @@ export interface LabelInstance {
   tag: HTMLElement;
   ctx: RenderContext;
   targetId: string | undefined;
-  side: "left" | "right" | "auto";
+  side: Side | "auto";
   /** 0..1 while the leader line draws out. */
   grow: number;
   shown: boolean;
@@ -113,8 +122,13 @@ const label: ThreeComponent<LabelProps, LabelInstance> = {
   update(inst, props) {
     inst.tag.textContent = typeof props.text === "string" ? props.text : "";
     inst.targetId = idOf(props.target);
-    const side = labelOptionsSchema.safeParse(props.options ?? {});
-    inst.side = (side.success && side.data.side) || "auto";
+    const options = labelOptionsSchema.safeParse(props.options ?? {});
+    inst.side = (options.success && options.data.side) || "auto";
+    // Above/below tags need room over and under the object; the Figure reads this to frame.
+    inst.el.dataset.place = inst.side;
+    const tone = options.success ? options.data.tone : undefined;
+    if (tone) inst.tag.dataset.tone = tone;
+    else delete inst.tag.dataset.tone;
     refresh(inst);
   },
   dispose(inst) {
@@ -214,21 +228,27 @@ export function layoutLabels(figure: FigureHandle): void {
   figure.root.updateMatrixWorld(true);
   let minX = w / 2;
   let maxX = w / 2;
+  let minY = h / 2;
+  let maxY = h / 2;
   if (!bounds.isEmpty()) {
     const box = bounds.applyMatrix4(figure.root.matrixWorld);
     minX = Infinity;
     maxX = -Infinity;
+    minY = Infinity;
+    maxY = -Infinity;
     for (const x of [box.min.x, box.max.x])
       for (const y of [box.min.y, box.max.y])
         for (const z of [box.min.z, box.max.z]) {
           const s = toScreen(new THREE.Vector3(x, y, z), camera, w, h);
           minX = Math.min(minX, s.x);
           maxX = Math.max(maxX, s.x);
+          minY = Math.min(minY, s.y);
+          maxY = Math.max(maxY, s.y);
         }
   }
 
   type Placed = { inst: LabelInstance; obj: CSS2DObject; ax: number; ay: number; y: number };
-  const sides: Record<"left" | "right", Placed[]> = { left: [], right: [] };
+  const sides: Record<Side, Placed[]> = { left: [], right: [], above: [], below: [] };
 
   for (const inst of group.labels) {
     if (!inst.shown || !inst.targetId) continue;
@@ -243,6 +263,7 @@ export function layoutLabels(figure: FigureHandle): void {
     const side = inst.side === "auto" ? figure.sideOf(anchor) : inst.side;
     const s = toScreen(anchor, camera, w, h);
     sides[side].push({ inst, obj, ax: s.x, ay: s.y, y: s.y });
+    if (side === "above" || side === "below") sides[side].at(-1)!.y = s.x; // spread along x
   }
 
   const gap = LABEL_GAP_EM * FONT_PX;
@@ -262,16 +283,37 @@ export function layoutLabels(figure: FigureHandle): void {
         : Math.min(w - EDGE_PX, maxX + SIDE_MARGIN_PX);
     for (const p of list) draw(p.inst, side, tagX - p.ax, p.y - p.ay, p.y);
   }
+
+  // Above and below: one row of tags over (or under) the object, each on a vertical leader,
+  // pushed apart left to right so they don't overlap, then slid back inside the viewport.
+  for (const side of ["above", "below"] as const) {
+    const list = sides[side].sort((a, b) => a.ax - b.ax);
+    const widths = list.map((p) => tagWidth(p.inst));
+    for (let i = 1; i < list.length; i++) {
+      const need = (widths[i - 1]! + widths[i]!) / 2 + TAG_GAP_PX;
+      list[i]!.y = Math.max(list[i]!.y, list[i - 1]!.y + need);
+    }
+    if (list.length) {
+      const right = list.at(-1)!.y + widths.at(-1)! / 2 - (w - EDGE_PX);
+      if (right > 0) for (const p of list) p.y -= right;
+      const left = EDGE_PX - (list[0]!.y - widths[0]! / 2);
+      if (left > 0) for (const p of list) p.y += left;
+    }
+    const tagY =
+      side === "above"
+        ? Math.max(EDGE_PX + FONT_PX, minY - SIDE_MARGIN_PX)
+        : Math.min(h - EDGE_PX - FONT_PX, maxY + SIDE_MARGIN_PX);
+    for (const p of list) draw(p.inst, side, p.y - p.ax, tagY - p.ay, tagY);
+  }
+}
+
+/** A tag's width in pixels (estimated from its text before the browser has laid it out). */
+function tagWidth(inst: LabelInstance): number {
+  return inst.tag.offsetWidth || (inst.tag.textContent?.length ?? 0) * FONT_PX * 0.5 + 12;
 }
 
 /** Draw one label: the line from the dot to (dx, dy), and the tag there. */
-function draw(
-  inst: LabelInstance,
-  side: "left" | "right",
-  dx: number,
-  dy: number,
-  screenY: number,
-) {
+function draw(inst: LabelInstance, side: Side, dx: number, dy: number, screenY: number) {
   const g = inst.grow;
   inst.el.dataset.side = side;
   inst.el.dataset.screenY = screenY.toFixed(1);
@@ -282,7 +324,14 @@ function draw(
   inst.tag.style.left = `${dx}px`;
   inst.tag.style.top = `${dy}px`;
   // The tag grows away from the line: right-aligned on the left side.
-  inst.tag.style.transform = side === "left" ? "translate(-100%, -50%)" : "translate(0, -50%)";
+  inst.tag.style.transform =
+    side === "left"
+      ? "translate(-100%, -50%)"
+      : side === "right"
+        ? "translate(0, -50%)"
+        : side === "above"
+          ? "translate(-50%, -100%)"
+          : "translate(-50%, 0)";
   inst.tag.style.opacity = String(g);
 }
 
@@ -290,6 +339,6 @@ export const Label = defineComponent({
   name: "Label",
   props: labelProps,
   description:
-    'A callout with a leader line from a part to its name: Label(part, "name"). Label the 3–5 parts that matter.',
+    'A callout with a leader line from a part to its name: Label(part, "name"). Label the 3–5 parts that matter. options: side ("left" | "right" | "above" | "below"; above/below suit long objects) and tone (a pastel tag colour to colour-code related parts).',
   component: label,
 });

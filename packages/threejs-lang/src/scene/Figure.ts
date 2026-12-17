@@ -102,7 +102,7 @@ interface FigureInstance {
   /** Store the latest measured bounds (reframe). */
   setBounds(box: THREE.Box3): void;
   /** How many callout Labels float over this Figure (they need room beside the object). */
-  labelCount(): number;
+  labelCount(): { sides: number; rows: number };
   /** Apply a viewport size: camera aspect and the CSS2D layer. */
   resize(width: number, height: number): void;
 }
@@ -239,8 +239,17 @@ const figure: ThreeComponent<FigureProps, FigureInstance> = {
       spin: 0,
     });
     inst.setBounds = (b) => void (bounds = b);
-    inst.labelCount = () =>
-      [...floating].filter((obj) => obj.element.classList.contains("oui3-label")).length;
+    inst.labelCount = () => {
+      let sides = 0;
+      let rows = 0;
+      for (const obj of floating) {
+        if (!obj.element.classList.contains("oui3-label")) continue;
+        const place = obj.element.dataset.place;
+        if (place === "above" || place === "below") rows++;
+        else sides++;
+      }
+      return { sides, rows };
+    };
 
     const resize = (width: number, height: number) => {
       // A hidden tab or collapsed panel reports 0: keep the last good aspect (never NaN).
@@ -384,9 +393,12 @@ function reframe(inst: FigureInstance, ctx: RenderContext): void {
   // Callout tags sit beside the object, outside it: when there are any, fit the object into the
   // middle of the viewport and keep a strip on each side for them.
   const { width, height } = handle.size();
-  const hasLabels = inst.labelCount() > 0;
-  const room = hasLabels && width > 0 ? Math.min(LABEL_ROOM_PX, width * 0.22) : 0;
-  const aspect = width > 0 && height > 0 ? (width - 2 * room) / height : camera.aspect;
+  const { sides, rows } = inst.labelCount();
+  const room = sides > 0 && width > 0 ? Math.min(LABEL_ROOM_PX, width * 0.22) : 0;
+  // Tags above or below the object take a row of their own over or under it.
+  const rowRoom = rows > 0 && height > 0 ? Math.min(LABEL_ROW_PX, height * 0.18) : 0;
+  const aspect =
+    width > 0 && height > 0 ? (width - 2 * room) / (height - 2 * rowRoom) : camera.aspect;
   const { position, target } = fitCamera(camera, box, aspect, FRAME_MARGIN, inst.controls.target, {
     spinning: inst.spin !== 0,
   });
@@ -421,6 +433,8 @@ function reframe(inst: FigureInstance, ctx: RenderContext): void {
 const FRAME_MARGIN = 1.12;
 /** The strip kept on each side for callout tags, at most (also capped at 22% of the width). */
 const LABEL_ROOM_PX = 150;
+/** The strip kept over and under the object for above/below tags, at most. */
+const LABEL_ROW_PX = 44;
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
