@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { applyPatch, demoTools, streamPatch } from "../edits";
+import { applyPatch, demoTools, streamPatch, suggestPatch } from "../edits";
 
 afterEach(() => vi.useRealTimers());
 
@@ -26,6 +26,29 @@ describe("applyPatch", () => {
     expect(merged).toHaveBeenCalledTimes(1);
     expect(merged.mock.calls[0]![0]).toContain('b = Text("TWO")');
     expect(texts.at(-1)).toBe('b = Text("TWO")');
+  });
+});
+
+describe("suggestPatch", () => {
+  const program = `root = Stack([cup, caption])
+cup = Cyl(0.4, 0.5, [0, 0, 0], "steel")
+caption = Text("steel")`;
+
+  it("changes one part's material and leaves captions alone", () => {
+    expect(suggestPatch(program, "fallback")).toBe('cup = Cyl(0.4, 0.5, [0, 0, 0], "copper")');
+  });
+
+  it("uses the fallback when nothing in the program can change colour", () => {
+    expect(suggestPatch('root = Text("hi")', 'caseRing = Cyl(1, "gold")')).toBe(
+      'caseRing = Cyl(1, "gold")',
+    );
+  });
+
+  it("still merges through the existing patch path", () => {
+    const patch = suggestPatch(program, "");
+    const merged = applyPatch(program, patch);
+    expect(merged).toContain('"copper"');
+    expect(merged).toContain('caption = Text("steel")');
   });
 });
 

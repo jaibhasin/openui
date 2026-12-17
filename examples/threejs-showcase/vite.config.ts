@@ -11,6 +11,9 @@ export default defineConfig({
   },
   server: {
     proxy: { "/api": "http://localhost:8787" },
+    // A finished live render is written here. Ignoring it keeps Vite from reloading the page
+    // and wiping the scene that just arrived.
+    watch: { ignored: ["**/public/saved/**"] },
   },
   test: {
     include: ["src/**/*.test.ts"],

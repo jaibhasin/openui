@@ -12,13 +12,15 @@
  * so a table or a form in a reply still draws. Spec-coverage recordings use
  * threeLibrary.prompt(fullPromptOptions) instead.
  *
- * Every finished reply is also saved to recordings/live/ as a replayable recording (saveReply).
+ * Every finished reply is saved twice: recordings/live/ (a backup) and public/saved/ (the
+ * showcase Scene list). The page reads public/saved/index.json, so a new render appears in the
+ * menu without a reload.
  *
  * Run: pnpm --filter threejs-showcase proxy   (builds the package, then starts this file)
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { promptOptions, scenePromptLibrary } from "@openuidev/threejs-lang";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
 
@@ -27,8 +29,10 @@ const EFFORT = (process.env.THREEJS_EFFORT || "low") as "low" | "medium" | "high
 const PORT = Number(process.env.PORT) || 8787;
 
 const SYSTEM = scenePromptLibrary.prompt(promptOptions);
-/** Where finished replies are saved (see saveReply). Trailing slash: file names resolve inside it. */
+/** Backup copies. Trailing slash: file names resolve inside the directory. */
 const SAVE_DIR = new URL("../recordings/live/", import.meta.url);
+/** What the showcase Scene menu loads. Served by Vite from public/ at /saved/. */
+const SHOWCASE_DIR = new URL("../public/saved/", import.meta.url);
 const client = new Anthropic();
 
 interface GenerateRequest {
@@ -43,34 +47,37 @@ interface Chunk {
   text: string;
 }
 
+/** A file name for this reply: date, time, and a slug of the prompt. No path characters. */
+function recordingName(input: GenerateRequest): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const stamp =
+    `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-` +
+    `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  const slug =
+    input.prompt
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 50) || "reply";
+  return `${stamp}-${slug}`;
+}
+
 /**
  * Save a finished reply so a paid answer is never lost, in the recording format the page replays:
  *
- *   recordings/live/2026-12-17-153012-how-a-fighter-jet-engine-works.json
+ *   public/saved/2026-12-17-153012-how-a-jet-engine-works.json
  *   { title, prompt, model, chunks: [{ t, text }, …] }
  *
- * The files go in recordings/live/, not recordings/, on purpose: the page loads recordings/*.json
- * at build time, so a new file there would make Vite reload the page and wipe the conversation you
- * are in. To add a reply to the Scene list, move its file up into recordings/ and reload.
- *
+ * The same file is copied to recordings/live/. public/saved/index.json is the Scene menu's list.
  * Times start at the first text, not at the request, so a replay doesn't sit through the model's
- * silent thinking first. A follow-up is saved too, marked in its title; it was written in reply to
- * the earlier turns, so it may lean on them.
+ * silent thinking first. A follow-up is saved too, marked in its title.
+ *
+ * Returns the file name (no extension), or null if saving failed.
  */
-function saveReply(input: GenerateRequest, model: string, chunks: Chunk[]): void {
+function saveReply(name: string, input: GenerateRequest, model: string, chunks: Chunk[]): string | null {
   try {
     const first = chunks[0]!.t;
-    const now = new Date();
-    const pad = (n: number) => String(n).padStart(2, "0");
-    const stamp =
-      `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-` +
-      `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-    const slug =
-      input.prompt
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "")
-        .slice(0, 50) || "reply";
     const followUp = input.history?.length ? " (follow-up)" : "";
     const recording = {
       title: `${input.prompt.slice(0, 60)}${followUp}`,
@@ -78,13 +85,27 @@ function saveReply(input: GenerateRequest, model: string, chunks: Chunk[]): void
       model,
       chunks: chunks.map((c) => ({ t: c.t - first, text: c.text })),
     };
+    const body = JSON.stringify(recording, null, 1) + "\n";
     mkdirSync(SAVE_DIR, { recursive: true });
-    const file = new URL(`${stamp}-${slug}.json`, SAVE_DIR);
-    writeFileSync(file, JSON.stringify(recording, null, 1) + "\n");
-    console.info(`[proxy] saved ${fileURLToPath(file)}`);
+    mkdirSync(SHOWCASE_DIR, { recursive: true });
+    writeFileSync(new URL(`${name}.json`, SAVE_DIR), body);
+    writeFileSync(new URL(`${name}.json`, SHOWCASE_DIR), body);
+    const indexUrl = new URL("index.json", SHOWCASE_DIR);
+    let names: string[] = [];
+    try {
+      names = JSON.parse(readFileSync(indexUrl, "utf8")) as string[];
+      if (!Array.isArray(names)) names = [];
+    } catch {
+      names = [];
+    }
+    if (!names.includes(name)) names.push(name);
+    writeFileSync(indexUrl, JSON.stringify(names, null, 1) + "\n");
+    console.info(`[proxy] saved ${fileURLToPath(new URL(`${name}.json`, SHOWCASE_DIR))}`);
+    return name;
   } catch (error) {
     // Saving is a convenience; never let it break the reply the page already has.
     console.error("[proxy] could not save the reply", error);
+    return null;
   }
 }
 
@@ -127,10 +148,12 @@ async function generate(req: IncomingMessage, res: ServerResponse): Promise<void
     if (!res.writableFinished) stream.abort();
   });
 
+  const savedName = recordingName(input);
   res.writeHead(200, {
     "content-type": "text/plain; charset=utf-8",
     "cache-control": "no-store",
     "x-model": MODEL,
+    "x-recording": savedName,
   });
   // Send the headers now. Node otherwise holds them until the first res.write(), and the model
   // thinks silently before its first word (two minutes is normal for Fable at effort high), so
@@ -156,7 +179,7 @@ async function generate(req: IncomingMessage, res: ServerResponse): Promise<void
       `[proxy] ${final.model} ${final.stop_reason} in ${seconds()}s in=${final.usage.input_tokens}` +
         ` cached=${final.usage.cache_read_input_tokens ?? 0} out=${final.usage.output_tokens}`,
     );
-    if (chunks.length) saveReply(input, final.model, chunks);
+    if (chunks.length) saveReply(savedName, input, final.model, chunks);
   } catch (error) {
     if (error instanceof Anthropic.AuthenticationError) {
       console.error("[proxy] no valid credentials: set ANTHROPIC_API_KEY or run `ant auth login`");
@@ -172,13 +195,48 @@ async function generate(req: IncomingMessage, res: ServerResponse): Promise<void
   }
 }
 
+/** Names in public/saved/index.json. Missing or unreadable means none yet. */
+function savedNames(): string[] {
+  try {
+    const names = JSON.parse(readFileSync(new URL("index.json", SHOWCASE_DIR), "utf8")) as unknown;
+    return Array.isArray(names) ? names.filter((name) => typeof name === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * One saved recording. The name is the file name without `.json`, and it may only be
+ * letters, numbers, dots, and hyphens so a request cannot read outside public/saved/.
+ */
+function savedFile(name: string): string | null {
+  if (!/^[\w.-]+$/.test(name)) return null;
+  const file = new URL(`${name}.json`, SHOWCASE_DIR);
+  return existsSync(file) ? readFileSync(file, "utf8") : null;
+}
+
 createServer((req, res) => {
-  if (req.method === "POST" && req.url === "/api/generate") {
+  const url = req.url ?? "";
+  if (req.method === "POST" && url === "/api/generate") {
     void generate(req, res);
-  } else if (req.method === "GET" && req.url === "/api/health") {
+  } else if (req.method === "GET" && url === "/api/health") {
     res
       .writeHead(200, { "content-type": "application/json" })
       .end(JSON.stringify({ model: MODEL }));
+  } else if (req.method === "GET" && url === "/api/recordings") {
+    // The page loads this into the Scene menu. Vite serves /saved/*.json as the app HTML,
+    // so the list has to come from here.
+    res
+      .writeHead(200, { "content-type": "application/json", "cache-control": "no-store" })
+      .end(JSON.stringify(savedNames()));
+  } else if (req.method === "GET" && url.startsWith("/api/recordings/")) {
+    const name = decodeURIComponent(url.slice("/api/recordings/".length)).replace(/\.json$/, "");
+    const body = savedFile(name);
+    if (body === null) {
+      res.writeHead(404, { "content-type": "text/plain" }).end("not found");
+      return;
+    }
+    res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" }).end(body);
   } else {
     res.writeHead(404).end();
   }

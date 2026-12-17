@@ -112,6 +112,8 @@ textarea:focus-visible {
 
 /* Program, events, and patch. Closed while recording. */
 .drawer {
+  position: relative;
+  z-index: 20;
   flex: 0 0 auto;
   max-height: 34vh;
   border-top: 1px solid var(--line);
@@ -157,6 +159,30 @@ textarea:focus-visible {
 
 .events {
   max-height: 7em;
+  min-height: 4.5em;
+}
+
+.events:empty::before {
+  content: "Follow-up buttons and errors show up here.";
+  color: var(--soft);
+}
+
+/* The latest host event, visible while the Program drawer is closed (and in Present). */
+.event-live {
+  position: fixed;
+  z-index: 40;
+  top: 16px;
+  left: 16px;
+  max-width: min(52ch, calc(100vw - 32px));
+  margin: 0;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--dock);
+  color: var(--lemon);
+  font-size: 14px;
+  font-weight: 500;
+  pointer-events: none;
+  box-shadow: 0 8px 24px rgba(36, 35, 32, 0.18);
 }
 
 .hint {
@@ -183,6 +209,8 @@ textarea:focus-visible {
 
 /* Transport. One dark bar, the rest of the page stays the paper. */
 .dock {
+  position: relative;
+  z-index: 20;
   flex: 0 0 auto;
   background: var(--dock);
   color: var(--dock-text);

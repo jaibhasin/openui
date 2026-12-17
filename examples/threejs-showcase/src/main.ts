@@ -5,7 +5,7 @@
  * hand-written exception, marked as such until real recordings replace it).
  */
 import { createRenderer, threeLibrary, type ThreeRenderer } from "@openuidev/threejs-lang";
-import { demoTools, streamPatch } from "./edits";
+import { demoTools, streamPatch, suggestPatch } from "./edits";
 import { replay, type Recording } from "./replay";
 import { resolveImage } from "./resolveImage";
 import { createTypewriter, type Typewriter } from "./typewriter";
@@ -31,9 +31,11 @@ const promptEl = $("prompt");
 const badge = $("badge");
 const patchEl = $<HTMLTextAreaElement>("patch");
 
+sceneSelect.append(new Option("Choose a scene", ""));
 for (const { name, rec } of recordings) {
   sceneSelect.append(new Option(rec.title || name, name));
 }
+sceneSelect.value = "";
 
 let renderer: ThreeRenderer | null = null;
 let playing: { stop(): void } | null = null;
@@ -54,16 +56,26 @@ const SAMPLE_PATCHES: Record<string, string> = {
 };
 
 const eventsEl = $("events");
+const eventLive = $("event-live");
+/** Enough to see the last few host actions without the drawer growing. */
+const EVENT_LIMIT = 6;
+
+function clearEvents() {
+  eventsEl.textContent = "";
+  eventLive.hidden = true;
+  eventLive.textContent = "";
+}
+
 function logEvent(line: string) {
-  eventsEl.textContent = `${line}\n${eventsEl.textContent ?? ""}`
-    .split("\n")
-    .slice(0, 12)
-    .join("\n");
+  const lines = `${line}\n${eventsEl.textContent ?? ""}`.split("\n").filter((entry) => entry.length > 0);
+  eventsEl.textContent = lines.slice(0, EVENT_LIMIT).join("\n");
+  eventLive.hidden = false;
+  eventLive.textContent = line;
 }
 
 /** `live`: parts pop in at once (no grow-in), so a live model's scene shows as early as possible. */
 function newRenderer(live = false): ThreeRenderer {
-  eventsEl.textContent = "";
+  clearEvents();
   return createRenderer(stage, {
     library: threeLibrary,
     enterAnimation: !live,
@@ -110,24 +122,64 @@ function startTyping(r: ThreeRenderer | null, onDone?: (text: string) => void): 
   return t;
 }
 
-function play() {
+/** True once the user edits the patch box, so a suggestion does not overwrite their text. */
+let patchDirty = false;
+/** The suggestion currently in the box, so a newer one can replace it and a user edit cannot. */
+let suggestedPatch = "";
+
+function offerPatch(program: string, sceneName: string, allowFallback: boolean) {
+  if (patchDirty) return;
+  const next = suggestPatch(program, allowFallback ? (SAMPLE_PATCHES[sceneName] ?? "") : "");
+  if (!next || next === suggestedPatch) return;
+  if (patchEl.value && patchEl.value !== suggestedPatch) return;
+  suggestedPatch = next;
+  patchEl.value = next;
+}
+
+/** Empty stage: no recorded scene is playing. */
+function showBlank() {
   playing?.stop();
   typing?.stop();
   stopPatch?.();
   liveAbort?.abort();
   renderer?.dispose();
-  const entry = recordings.find((r) => r.name === sceneSelect.value) ?? recordings[0];
-  if (!entry) return;
+  renderer = newRenderer(true);
+  promptEl.textContent = "";
+  badge.textContent = "";
+  raw.textContent = "";
+  current = "";
+  patchDirty = false;
+  suggestedPatch = "";
+  patchEl.value = "";
+}
+
+function play() {
+  const entry = recordings.find((r) => r.name === sceneSelect.value);
+  if (!entry) {
+    showBlank();
+    return;
+  }
+  playing?.stop();
+  typing?.stop();
+  stopPatch?.();
+  liveAbort?.abort();
+  renderer?.dispose();
   promptEl.textContent = entry.rec.prompt;
   badge.textContent = entry.name.startsWith("dev-") ? "dev sample (hand-written)" : entry.rec.model;
-  patchEl.value = SAMPLE_PATCHES[entry.name] ?? "";
+  patchDirty = false;
+  suggestedPatch = "";
+  patchEl.value = "";
   renderer = newRenderer();
   raw.textContent = "";
-  const t = startTyping(renderer, (text) => (current = text));
+  const t = startTyping(renderer, (text) => {
+    current = text;
+    offerPatch(text, entry.name, true);
+  });
   playing = replay(
     entry.rec,
     (text, isStreaming) => {
       current = text;
+      offerPatch(text, entry.name, !isStreaming);
       if (isStreaming) t.push(text);
       else t.end();
     },
@@ -161,17 +213,26 @@ function applyPatchBox() {
 const history: { role: "user" | "assistant"; content: string }[] = [];
 let liveAbort: AbortController | null = null;
 
-async function ask(prompt: string) {
+/** Drop the scene on screen. The shared canvas goes with the renderer, so nothing of it remains. */
+function blankStage() {
   playing?.stop();
   typing?.stop();
   stopPatch?.();
+  renderer?.dispose();
+  stage.replaceChildren();
+  renderer = newRenderer(true);
+  current = "";
+  patchDirty = false;
+  suggestedPatch = "";
+  patchEl.value = "";
+}
+
+async function ask(prompt: string) {
   liveAbort?.abort();
   const abort = (liveAbort = new AbortController());
-  // A follow-up keeps the scene; a fresh question after a replay starts a new one.
-  if (!history.length) {
-    renderer?.dispose();
-    renderer = newRenderer(true);
-  }
+  // Every ask, including a follow-up, starts from an empty sheet. `history` is kept and sent
+  // below, so the model still knows what the previous scene was.
+  blankStage();
   const r = renderer!;
   promptEl.textContent = prompt;
   badge.textContent = "live…";
@@ -238,7 +299,10 @@ async function ask(prompt: string) {
     r.update(text, false);
     t.end();
     current = text;
+    offerPatch(text, "", true);
     history.push({ role: "user", content: prompt }, { role: "assistant", content: text });
+    const savedName = res.headers.get("x-recording");
+    if (savedName) await addSavedScene(savedName);
   } catch (error) {
     stopLive();
     if (abort.signal.aborted) return;
@@ -258,10 +322,14 @@ $<HTMLFormElement>("live").addEventListener("submit", (e) => {
 });
 
 sceneSelect.addEventListener("change", () => {
+  if (suppressSceneChange) return;
   history.length = 0;
   play();
 });
 $("apply-patch").addEventListener("click", applyPatchBox);
+patchEl.addEventListener("input", () => {
+  patchDirty = true;
+});
 $("replay").addEventListener("click", () => {
   history.length = 0;
   play();
@@ -300,4 +368,39 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-play();
+let suppressSceneChange = false;
+
+/** Pull one saved live render into the Scene menu. Selecting it does not replay it. */
+async function addSavedScene(name: string, select = true) {
+  if (!recordings.some((entry) => entry.name === name)) {
+    const res = await fetch(`/api/recordings/${encodeURIComponent(name)}`, { cache: "no-store" });
+    if (!res.ok) return;
+    const rec = (await res.json()) as Recording;
+    if (!rec || !Array.isArray(rec.chunks)) return;
+    recordings.push({ name, rec });
+    sceneSelect.append(new Option(rec.title || name, name));
+  }
+  if (select) {
+    suppressSceneChange = true;
+    sceneSelect.value = name;
+    suppressSceneChange = false;
+  }
+}
+
+/** Scenes saved by earlier asks. A missing list just means none yet, or the proxy is down. */
+async function loadSavedScenes() {
+  try {
+    const res = await fetch("/api/recordings", { cache: "no-store" });
+    if (!res.ok) return;
+    const names = (await res.json()) as unknown;
+    if (!Array.isArray(names)) return;
+    for (const name of names) {
+      if (typeof name === "string") await addSavedScene(name, false);
+    }
+  } catch {
+    // The bundled scenes still play when the proxy is not running.
+  }
+}
+
+void loadSavedScenes();
+showBlank();
