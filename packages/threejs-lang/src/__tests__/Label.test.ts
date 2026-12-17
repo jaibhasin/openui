@@ -1,8 +1,9 @@
 // Tests for Label: placement, forward references, removal and tag spacing.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createLibrary } from "../library";
-import { Label, LABEL_GAP_EM } from "../scene/callouts/Label";
+import { Label, LABEL_GAP_EM, spreadAround, untangle } from "../scene/callouts/Label";
 import { Figure } from "../scene/Figure";
+import { Group } from "../scene/Group";
 import { Box } from "../scene/parts/primitives";
 import { mount, Probe, probed, type Harness } from "./helpers";
 
@@ -51,7 +52,7 @@ describe("Label", () => {
     expect(visible()).toHaveLength(0);
   });
 
-  it("spreads same-side tags at least 1.6 em apart", async () => {
+  it("spreads same-side tags at least LABEL_GAP_EM apart", async () => {
     h = mount(lib);
     h.update(
       'root = Figure("t", [p, a, b, la, lb])\np = Probe()\na = Box([0.2,0.2,0.2], [1, 0, 0])\nb = Box([0.2,0.2,0.2], [1, 0.01, 0])\nla = Label(a, "first", { side: "right" })\nlb = Label(b, "second", { side: "right" })',
@@ -60,6 +61,67 @@ describe("Label", () => {
     const ys = labels(h).map((el) => Number(el.dataset.screenY));
     expect(Math.abs(ys[0]! - ys[1]!)).toBeGreaterThanOrEqual(LABEL_GAP_EM * 15 - 1e-6);
   });
+
+  // ── spreadAround: crowded tags fan out around their parts, not only downwards ──
+  const spread = (anchors: number[], gap = 28) => {
+    const list = anchors.map((ay) => ({ ay, y: ay }));
+    spreadAround(list, gap);
+    return list.map((p) => p.y);
+  };
+
+  it("centres two crowded tags on their anchors", () => {
+    // The hair dryer's "Motor" and "Fan pulls air in": anchors 4 px apart.
+    const [a, b] = spread([100, 104]);
+    expect(b! - a!).toBe(28);
+    expect((a! + b!) / 2).toBe(102); // the pair stays centred on its parts
+  });
+
+  it("leaves tags that are already far apart where they are", () => {
+    expect(spread([20, 80, 200])).toEqual([20, 80, 200]);
+  });
+
+  it("merges a group into the one above when centring makes them touch", () => {
+    const ys = spread([100, 101, 102, 130]);
+    for (let i = 1; i < ys.length; i++) expect(ys[i]! - ys[i - 1]!).toBeGreaterThanOrEqual(28);
+    // Order never changes, so leader lines don't swap places.
+    expect([...ys].sort((x, y) => x - y)).toEqual(ys);
+    // The whole group is centred on its four anchors.
+    const mean = (v: number[]) => v.reduce((s, x) => s + x, 0) / v.length;
+    expect(mean(ys)).toBeCloseTo(mean([100, 101, 102, 130]), 9);
+  });
+
+  // ── untangle: no two leader lines on one side cross ──
+  it("swaps two tags whose leader lines would cross", () => {
+    // Tags on the left at x = 10. "pins" is lower but its anchor is near; "chip" is higher but far.
+    const pins = { ax: 215, ay: 95, y: 85 };
+    const chip = { ax: 280, ay: 80, y: 97 };
+    const list = [pins, chip];
+    untangle(list, 10);
+    expect(chip.y).toBe(85);
+    expect(pins.y).toBe(97);
+    expect(list).toEqual([chip, pins]); // kept sorted by slot
+  });
+
+  it("leaves lines that don't cross alone", () => {
+    const a = { ax: 200, ay: 50, y: 50 };
+    const b = { ax: 200, ay: 120, y: 120 };
+    untangle([a, b], 10);
+    expect([a.y, b.y]).toEqual([50, 120]);
+  });
+
+  it("hides the label of a part inside a hidden Group, and shows it with the Group", async () => {
+    const lib2 = createLibrary({ components: [Figure, Box, Group, Label, Probe], root: "Figure" });
+    h = mount(lib2);
+    const program = (hidden: boolean) =>
+      `root = Figure("t", [p, g, l])\np = Probe()\ng = Group([chip], [0, 0, 0], { hidden: ${hidden} })\nchip = Box([0.4, 0.4, 0.1])\nl = Label(chip, "chip")`;
+    h.update(program(true));
+    await h.settle();
+    expect(labels(h)[0]!.hidden).toBe(true);
+    h.update(program(false));
+    await h.settle();
+    expect(labels(h)[0]!.hidden).toBe(false);
+  });
+
   it("tints a tag with its tone, and clears it when the tone goes", async () => {
     h = mount(lib);
     const src = (opts: string) =>

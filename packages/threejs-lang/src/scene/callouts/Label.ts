@@ -13,7 +13,7 @@
  * element's origin; the line and tag are offset from there in screen pixels.
  *
  * All Labels of a Figure are laid out together each frame, so tags on the same side are spread
- * at least 1.6 em apart instead of piling up. `side: "above"` / `"below"` puts the tag over or
+ * at least LABEL_GAP_EM apart, centred on their parts, instead of piling up. `side: "above"` / `"below"` puts the tag over or
  * under the object on a vertical leader instead, in a row spread so tags don't overlap: the
  * cutaway-poster look for long objects (an engine, a train, a pipeline). `tone` tints the tag
  * with one of the theme's pastels so related parts can share a colour.
@@ -48,8 +48,12 @@ const labelProps = z.object({
 });
 type LabelProps = z.infer<typeof labelProps>;
 
-/** Minimum vertical gap between two tags on the same side, in em. */
-export const LABEL_GAP_EM = 1.6;
+/**
+ * Minimum distance between the centres of two tags on the same side, in em. A tag is about
+ * 1.5 em tall (15 px text, its padding and border), so 1.9 em leaves a clear 6 px between
+ * neighbours and keeps their leader lines visibly apart.
+ */
+export const LABEL_GAP_EM = 1.9;
 const FONT_PX = 15;
 const SIDE_MARGIN_PX = 28;
 const EDGE_PX = 6;
@@ -221,7 +225,7 @@ function toScreen(p: THREE.Vector3, camera: THREE.Camera, w: number, h: number) 
 
 /**
  * Lay out every Label of a Figure: put each CSS2DObject on its anchor, choose sides, place tags
- * outside the object's screen bounds, and spread same-side tags at least 1.6 em apart.
+ * outside the object's screen bounds, and spread same-side tags LABEL_GAP_EM apart (spreadAround).
  */
 export function layoutLabels(figure: FigureHandle): void {
   const group = labelsByFigure.get(figure);
@@ -264,6 +268,11 @@ export function layoutLabels(figure: FigureHandle): void {
     const target = inst.ctx.parts.get(inst.targetId);
     const obj = figure.css2d.objectFor(inst.el);
     if (!target || !obj) continue;
+    // A part inside a hidden Group (`{ hidden: !$showBoard }`) isn't drawn, so its label
+    // shouldn't be either. Checked every frame, so it reappears as soon as the Group is shown.
+    const seen = isShown(target);
+    inst.el.hidden = !seen;
+    if (!seen) continue;
     const anchor = anchorOf(target, camera);
     if (!anchor) continue;
     // Place the CSS2DObject (in its parent's space) on the anchor.
@@ -278,11 +287,8 @@ export function layoutLabels(figure: FigureHandle): void {
   const gap = LABEL_GAP_EM * FONT_PX;
   for (const side of ["left", "right"] as const) {
     const list = sides[side].sort((a, b) => a.ay - b.ay);
-    // Top to bottom, push each tag down until it clears the previous one…
-    for (let i = 1; i < list.length; i++) {
-      list[i]!.y = Math.max(list[i]!.y, list[i - 1]!.y + gap);
-    }
-    // …then, if that pushed the stack off the bottom, slide it back up.
+    spreadAround(list, gap);
+    // If the stack runs off the bottom, slide it back up (and never past the top).
     const overflow = list.length ? list[list.length - 1]!.y - (h - EDGE_PX) : 0;
     if (overflow > 0) for (const p of list) p.y = Math.max(EDGE_PX, p.y - overflow);
 
@@ -290,6 +296,7 @@ export function layoutLabels(figure: FigureHandle): void {
       side === "left"
         ? Math.max(EDGE_PX, minX - SIDE_MARGIN_PX)
         : Math.min(w - EDGE_PX, maxX + SIDE_MARGIN_PX);
+    untangle(list, tagX);
     for (const p of list) draw(p.inst, side, tagX - p.ax, p.y - p.ay, p.y);
   }
 
@@ -314,6 +321,107 @@ export function layoutLabels(figure: FigureHandle): void {
         : Math.min(h - EDGE_PX - FONT_PX, maxY + SIDE_MARGIN_PX);
     for (const p of list) draw(p.inst, side, p.y - p.ax, tagY - p.ay, tagY);
   }
+}
+
+/**
+ * Space tags on one side at least `gap` apart, keeping each crowded group centred on its own
+ * anchors, so close parts fan their lines out up *and* down instead of all being pushed down.
+ *
+ * `list` is sorted by anchor y (`ay`); each item's `y` is where its tag goes.
+ *
+ *   two anchors at y 100 and 104, gap 28
+ *     push down only:   tags at 100, 128   (the lower line bends far down, the upper stays flat)
+ *     centred (this):   tags at  88, 116   (the pair's middle stays at 102, both lines bend)
+ *
+ * How: walk top to bottom and merge a tag into the group above it while they'd overlap. A
+ * group's tags sit `gap` apart, and the group is centred on the mean of its anchors. Merging
+ * can make a group overlap the one above, so it merges again (each tag is merged at most once
+ * per group, so this stays linear in practice). Order never changes, so lines don't cross
+ * because of the spreading.
+ */
+export function spreadAround(list: { ay: number; y: number }[], gap: number): void {
+  type Group = { first: number; count: number; anchorSum: number; top: number };
+  const groups: Group[] = [];
+  const centredTop = (g: Group) => g.anchorSum / g.count - ((g.count - 1) * gap) / 2;
+  for (let i = 0; i < list.length; i++) {
+    let g: Group = { first: i, count: 1, anchorSum: list[i]!.ay, top: list[i]!.ay };
+    // While this group starts closer than `gap` below the previous group's last tag, merge.
+    while (groups.length) {
+      const prev = groups[groups.length - 1]!;
+      const prevBottom = prev.top + (prev.count - 1) * gap;
+      if (g.top >= prevBottom + gap) break;
+      groups.pop();
+      g = {
+        first: prev.first,
+        count: prev.count + g.count,
+        anchorSum: prev.anchorSum + g.anchorSum,
+        top: 0,
+      };
+      g.top = centredTop(g);
+    }
+    groups.push(g);
+  }
+  for (const g of groups) {
+    for (let k = 0; k < g.count; k++) list[g.first + k]!.y = g.top + k * gap;
+  }
+}
+
+/**
+ * Swap tag slots on one side until no two leader lines cross.
+ *
+ * Tags sit in one column (x = `tagX`), sorted by their anchors' height. That keeps lines apart
+ * when the anchors are roughly in a column too, but not when they're far apart sideways:
+ *
+ *   tag "header pins" (y 85)  ──────────────┐            the pins' anchor is lower, but the
+ *   tag "processor"   (y 97)  ──────────┐   └─ pin (y 95)  chip's anchor is further right and
+ *                                       └──────── chip (y 80)  higher, so the two lines cross.
+ *
+ * Swapping the two tags' slots (their y positions, so the spacing stays) uncrosses them. Repeat
+ * over neighbours like a bubble sort, at most n passes, until a pass swaps nothing.
+ */
+export function untangle(list: { ax: number; ay: number; y: number }[], tagX: number): void {
+  for (let pass = 0; pass < list.length; pass++) {
+    let swapped = false;
+    for (let i = 0; i + 1 < list.length; i++) {
+      const a = list[i]!;
+      const b = list[i + 1]!;
+      if (segmentsCross(tagX, a.y, a.ax, a.ay, tagX, b.y, b.ax, b.ay)) {
+        [a.y, b.y] = [b.y, a.y];
+        // Keep `list` sorted by slot, so neighbours stay neighbours on the next pass.
+        list[i] = b;
+        list[i + 1] = a;
+        swapped = true;
+      }
+    }
+    if (!swapped) return;
+  }
+}
+
+/** Do segments (x1,y1)–(x2,y2) and (x3,y3)–(x4,y4) cross (strictly, not just touch)? */
+function segmentsCross(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  x3: number,
+  y3: number,
+  x4: number,
+  y4: number,
+): boolean {
+  // Which side of the line through one segment each end of the other lies on (sign of a 2D
+  // cross product). They cross when each segment's ends lie on opposite sides of the other.
+  const side = (ax: number, ay: number, bx: number, by: number, px: number, py: number) =>
+    Math.sign((bx - ax) * (py - ay) - (by - ay) * (px - ax));
+  return (
+    side(x1, y1, x2, y2, x3, y3) * side(x1, y1, x2, y2, x4, y4) < 0 &&
+    side(x3, y3, x4, y4, x1, y1) * side(x3, y3, x4, y4, x2, y2) < 0
+  );
+}
+
+/** Is this object drawn: it and every parent visible? (A hidden Group hides its parts.) */
+function isShown(obj: THREE.Object3D): boolean {
+  for (let o: THREE.Object3D | null = obj; o; o = o.parent) if (!o.visible) return false;
+  return true;
 }
 
 /** A tag's width in pixels (estimated from its text before the browser has laid it out). */
