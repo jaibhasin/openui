@@ -20,6 +20,11 @@
  *
  * Targets are found through the part registry (ctx.parts) by the target's statement id. A target
  * that hasn't streamed in yet, or was deleted by an edit, simply hides the Label.
+ *
+ * While the reply streams, a tag types its text out letter by letter (LABEL_TYPE_MS a letter)
+ * from the moment it appears, and carries on from where it is when more text arrives, so a
+ * label reads like the rest of the stream instead of popping in whole. A Label first drawn
+ * outside streaming (a finished reply, a merged edit) shows its text at once.
  */
 import { isElementNode } from "@openuidev/lang-core";
 import * as THREE from "three";
@@ -54,6 +59,8 @@ type LabelProps = z.infer<typeof labelProps>;
  * neighbours and keeps their leader lines visibly apart.
  */
 export const LABEL_GAP_EM = 1.9;
+/** How long a tag takes to type one letter while streaming (quick, but still read as typing). */
+export const LABEL_TYPE_MS = 22;
 const FONT_PX = 15;
 const SIDE_MARGIN_PX = 28;
 const EDGE_PX = 6;
@@ -72,8 +79,12 @@ export interface LabelInstance {
   /** 0..1 while the leader line draws out. */
   grow: number;
   shown: boolean;
+  /** The tag's full text, and how many of its letters are typed out so far. */
+  text: string;
+  typed: number;
   unsubscribe: () => void;
   stopGrow: () => void;
+  stopTyping: () => void;
 }
 
 /** Labels per Figure, laid out together. */
@@ -124,8 +135,11 @@ const label: ThreeComponent<LabelProps, LabelInstance> = {
       side: "auto",
       grow: 0,
       shown: false,
+      text: "",
+      typed: 0,
       unsubscribe: () => {},
       stopGrow: () => {},
+      stopTyping: () => {},
     };
     // When parts appear or disappear (streaming, edits), re-check the target.
     inst.unsubscribe = ctx.parts.subscribe(() => refresh(inst));
@@ -133,7 +147,16 @@ const label: ThreeComponent<LabelProps, LabelInstance> = {
     return inst;
   },
   update(inst, props) {
-    inst.tag.textContent = typeof props.text === "string" ? props.text : "";
+    const text = typeof props.text === "string" ? props.text : "";
+    // Keep the letters already typed if the text only grew; restart from where it differs.
+    let same = 0;
+    const limit = Math.min(inst.typed, text.length);
+    while (same < limit && inst.text[same] === text[same]) same++;
+    // Outside streaming a new or edited tag appears whole; one still typing finishes its typing.
+    const typing = inst.shown && inst.typed < inst.text.length && same === inst.typed;
+    inst.text = text;
+    inst.typed = inst.ctx.view.isStreaming || typing ? same : text.length;
+    inst.tag.textContent = text.slice(0, inst.typed);
     inst.targetId = idOf(props.target);
     const options = labelOptionsSchema.safeParse(props.options ?? {});
     inst.side = (options.success && options.data.side) || "auto";
@@ -147,6 +170,7 @@ const label: ThreeComponent<LabelProps, LabelInstance> = {
   dispose(inst) {
     inst.unsubscribe();
     inst.stopGrow();
+    inst.stopTyping();
     const figure = inst.ctx.figure;
     const group = figure && labelsByFigure.get(figure);
     if (group) {
@@ -173,7 +197,7 @@ function join(figure: FigureHandle, inst: LabelInstance) {
 /** Show or hide a label as its target and text come and go; start the draw-out on first show. */
 function refresh(inst: LabelInstance) {
   const target = inst.targetId ? inst.ctx.parts.get(inst.targetId) : undefined;
-  const show = !!target && !!inst.tag.textContent && !!inst.ctx.figure;
+  const show = !!target && !!inst.text && !!inst.ctx.figure;
   if (show && !inst.shown) {
     inst.shown = true;
     inst.grow = 0;
@@ -188,8 +212,30 @@ function refresh(inst: LabelInstance) {
     inst.shown = false;
   }
   inst.el.hidden = !show;
+  if (show) typeOn(inst);
   if (inst.ctx.figure) layoutLabels(inst.ctx.figure);
   inst.ctx.loop.invalidate();
+}
+
+/** Type the rest of a shown tag's text, a letter every LABEL_TYPE_MS (reduced motion: at once). */
+function typeOn(inst: LabelInstance) {
+  inst.stopTyping();
+  inst.stopTyping = () => {};
+  const from = inst.typed;
+  const to = inst.text.length;
+  if (from >= to) return;
+  inst.stopTyping = tween(inst.ctx.loop, {
+    from,
+    to,
+    ms: (to - from) * LABEL_TYPE_MS,
+    ease: (t) => t,
+    onUpdate: (v) => {
+      const n = Math.floor(v);
+      if (n === inst.typed) return;
+      inst.typed = n;
+      inst.tag.textContent = inst.text.slice(0, n);
+    },
+  });
 }
 
 /** The anchor: the target's box centre, moved to the box face nearest the camera. */

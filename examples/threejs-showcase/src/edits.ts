@@ -17,7 +17,7 @@ export function applyPatch(current: string, patch: string): string {
 }
 
 /**
- * Stream `patch` in small chunks (as a model would), calling `onPatchText` with the patch so far,
+ * Stream `patch` a couple of letters at a time (typed out, as a model would), calling `onPatchText` with the patch so far,
  * then call `onMerged` once with the merged program. Returns a stop function.
  */
 export function streamPatch(
@@ -25,11 +25,12 @@ export function streamPatch(
   patch: string,
   onPatchText: (text: string) => void,
   onMerged: (program: string) => void,
-  chunkMs = 30,
+  chunkMs = 16,
+  lettersPerChunk = 2,
 ): () => void {
   let i = 0;
   const timer = setInterval(() => {
-    i = Math.min(patch.length, i + 6);
+    i = Math.min(patch.length, i + lettersPerChunk);
     onPatchText(patch.slice(0, i));
     if (i >= patch.length) {
       clearInterval(timer);

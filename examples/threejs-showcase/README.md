@@ -1,8 +1,14 @@
 # threejs-showcase
 
 A one-page demo of [`@openuidev/threejs-lang`](../../packages/threejs-lang). It replays recorded
-model replies at their real pace, so you can watch a 3D scene, a sketch diagram or a form build up
-while the program streams in. With an Anthropic API key, it can also ask a live model.
+model replies with their real timing (at 5× by default; the Speed menu also has 1×, 2× and 4×), so
+you can watch a 3D scene, a sketch diagram or a form build up while the program streams in. With an
+Anthropic API key, it can also ask a live model.
+
+Replays and live replies go through the same pacing (`src/typewriter.ts`): the Stream panel types
+the text out a few letters a frame instead of jumping chunk by chunk, Label tags in the scene type
+out too, and the scene redraws about 4 times a second, plus once with the final text, so a big CAD
+scene streams in without the page stuttering.
 
 ```
 ┌ Scene ▾  Replay  Speed ▾   [Ask the live model…] Ask ──────────────── badge ┐

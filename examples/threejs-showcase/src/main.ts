@@ -8,6 +8,7 @@ import { createRenderer, threeLibrary, type ThreeRenderer } from "@openuidev/thr
 import { demoTools, streamPatch } from "./edits";
 import { replay, type Recording } from "./replay";
 import { resolveImage } from "./resolveImage";
+import { createTypewriter, type Typewriter } from "./typewriter";
 
 const recordings = Object.entries(
   import.meta.glob<Recording>("../recordings/*.json", { eager: true, import: "default" }),
@@ -36,6 +37,10 @@ for (const { name, rec } of recordings) {
 
 let renderer: ThreeRenderer | null = null;
 let playing: { stop(): void } | null = null;
+/** Types the stream in progress into the Stream panel and the scene (see typewriter.ts). */
+let typing: Typewriter | null = null;
+/** Replays run at 5× unless the Speed menu says otherwise. */
+const DEFAULT_SPEED = 5;
 /** The full program on screen (the recording once replayed, then each merged patch). */
 let current = "";
 let stopPatch: (() => void) | null = null;
@@ -82,8 +87,26 @@ function newRenderer(): ThreeRenderer {
   });
 }
 
+/** Pace a new stream into the Stream panel and `r`: letters each frame, the scene 4× a second. */
+function startTyping(r: ThreeRenderer, onDone?: (text: string) => void): Typewriter {
+  typing?.stop();
+  const t = createTypewriter({
+    onText: (text) => {
+      raw.textContent = text;
+      raw.scrollTop = raw.scrollHeight;
+    },
+    onRender: (text, isStreaming) => {
+      r.update(text, isStreaming);
+      if (!isStreaming) onDone?.(text);
+    },
+  });
+  typing = t;
+  return t;
+}
+
 function play() {
   playing?.stop();
+  typing?.stop();
   stopPatch?.();
   renderer?.dispose();
   const entry = recordings.find((r) => r.name === sceneSelect.value) ?? recordings[0];
@@ -92,16 +115,16 @@ function play() {
   badge.textContent = entry.name.startsWith("dev-") ? "dev sample (hand-written)" : entry.rec.model;
   patchEl.value = SAMPLE_PATCHES[entry.name] ?? "";
   renderer = newRenderer();
-  const r = renderer;
+  raw.textContent = "";
+  const t = startTyping(renderer, (text) => (current = text));
   playing = replay(
     entry.rec,
     (text, isStreaming) => {
-      raw.textContent = text;
-      raw.scrollTop = raw.scrollHeight;
       current = text;
-      r.update(text, isStreaming);
+      if (isStreaming) t.push(text);
+      else t.end();
     },
-    Number(speedSelect.value) || 1,
+    Number(speedSelect.value) || DEFAULT_SPEED,
   );
 }
 
@@ -111,6 +134,7 @@ function applyPatchBox() {
   const r = renderer;
   if (!patch || !r) return;
   playing?.stop();
+  typing?.stop();
   stopPatch?.();
   stopPatch = streamPatch(
     current,
@@ -132,6 +156,7 @@ let liveAbort: AbortController | null = null;
 
 async function ask(prompt: string) {
   playing?.stop();
+  typing?.stop();
   stopPatch?.();
   liveAbort?.abort();
   const abort = (liveAbort = new AbortController());
@@ -146,6 +171,7 @@ async function ask(prompt: string) {
   // Clear the previous scene's program so the panel never shows stale text under a new prompt.
   raw.textContent = "// sending…";
   let text = "";
+  const t = startTyping(r);
   // The model thinks silently before it writes (it can be minutes on a big model at high effort),
   // so tick a timer in the badge and the stream panel until the first chunk arrives.
   const started = Date.now();
@@ -174,17 +200,18 @@ async function ask(prompt: string) {
         badge.textContent = model;
       }
       text += decoder.decode(value, { stream: true });
-      raw.textContent = text;
-      raw.scrollTop = raw.scrollHeight;
-      r.update(text, true);
+      // Typed into the panel a few letters a frame; the scene redraws a few times a second.
+      t.push(text);
     }
     // An empty reply means the proxy hit an API error after accepting; it logs the reason.
     if (!text) throw new Error("the model sent nothing back; see the proxy terminal for why");
-    r.update(text, false);
+    // Always draw the final text, once typing has caught up.
+    t.end();
     current = text;
     history.push({ role: "user", content: prompt }, { role: "assistant", content: text });
   } catch (error) {
     if (abort.signal.aborted) return;
+    t.stop();
     badge.textContent = "live mode unavailable";
     raw.textContent = `${text}\n\n// ${String(error)}\n// Start the proxy: pnpm --filter threejs-showcase proxy`;
   } finally {

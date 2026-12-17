@@ -1,7 +1,13 @@
 // Tests for Label: placement, forward references, removal and tag spacing.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createLibrary } from "../library";
-import { Label, LABEL_GAP_EM, spreadAround, untangle } from "../scene/callouts/Label";
+import {
+  Label,
+  LABEL_GAP_EM,
+  LABEL_TYPE_MS,
+  spreadAround,
+  untangle,
+} from "../scene/callouts/Label";
 import { Figure } from "../scene/Figure";
 import { Group } from "../scene/Group";
 import { Box } from "../scene/parts/primitives";
@@ -161,5 +167,59 @@ describe("Label", () => {
     const [el] = labels(h);
     expect(el!.hidden).toBe(false);
     expect(el!.textContent).toContain("header pins");
+  });
+
+  describe("typing", () => {
+    const program =
+      'root = Figure("t", [l, chip])\nl = Label(chip, "A-series chip")\nchip = Box([0.4, 0.4, 0.1])';
+    const tag = () => labels(h)[0]!.querySelector<HTMLElement>(".oui3-label-tag")!;
+
+    it("types the tag out letter by letter while streaming, and keeps typing after the end", () => {
+      vi.useFakeTimers();
+      h = mount(lib);
+      h.update(program, true);
+      expect(tag().textContent).toBe("");
+      const seen = new Set<string>();
+      for (let ms = 0; ms < 5 * LABEL_TYPE_MS; ms += 16) {
+        vi.advanceTimersByTime(16);
+        seen.add(tag().textContent!);
+      }
+      const partial = tag().textContent!;
+      expect(partial.length).toBeGreaterThan(0);
+      expect(partial.length).toBeLessThan("A-series chip".length);
+      expect("A-series chip".startsWith(partial)).toBe(true);
+      // Many small steps, not one jump.
+      expect(seen.size).toBeGreaterThan(3);
+      // The reply ends mid-label: the tag finishes typing rather than jumping.
+      h.update(program, false);
+      expect(tag().textContent).toBe(partial);
+      vi.advanceTimersByTime(20 * LABEL_TYPE_MS);
+      expect(tag().textContent).toBe("A-series chip");
+      vi.useRealTimers();
+    });
+
+    it("carries on from the typed letters when more of the text streams in", () => {
+      vi.useFakeTimers();
+      h = mount(lib);
+      h.update(program.replace("A-series chip", "A-ser"), true);
+      vi.advanceTimersByTime(20 * LABEL_TYPE_MS);
+      expect(tag().textContent).toBe("A-ser");
+      h.update(program, true);
+      expect(tag().textContent).toBe("A-ser");
+      vi.advanceTimersByTime(3 * LABEL_TYPE_MS);
+      expect(tag().textContent!.startsWith("A-ser")).toBe(true);
+      expect(tag().textContent!.length).toBeGreaterThan(5);
+      vi.advanceTimersByTime(20 * LABEL_TYPE_MS);
+      expect(tag().textContent).toBe("A-series chip");
+      vi.useRealTimers();
+    });
+
+    it("shows a label drawn outside streaming, or an edited one, at once", () => {
+      h = mount(lib);
+      h.update(program, false);
+      expect(tag().textContent).toBe("A-series chip");
+      h.update(program.replace("A-series chip", "M-series chip"), false);
+      expect(tag().textContent).toBe("M-series chip");
+    });
   });
 });
