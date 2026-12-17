@@ -464,7 +464,7 @@ function removeEdges(part: PartInstance, ctx: RenderContext): void {
 }
 
 function edgesApply(part: PartInstance, figure: FigureHandle | null): boolean {
-  if (part.root.userData.oui3NoOutline) return false;
+  if (part.root.userData.oui3NoOutline || part.root.userData.oui3NoEdges) return false;
   if (!figure || !figure.outline.enabled || part.options.outline === false) return false;
   const kind = part.baseMaterial?.userData.oui3Kind;
   if (kind === "ghost") return true;

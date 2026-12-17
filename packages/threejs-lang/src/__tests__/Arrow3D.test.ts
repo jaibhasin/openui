@@ -18,6 +18,46 @@ afterEach(() => {
 });
 
 describe("Arrow3D", () => {
+  it("opacity makes the shaft and head see-through, with no edge lines", () => {
+    h = mount(lib);
+    h.update(
+      'root = Figure("t", [a])\na = Arrow3D([[0,0,0], [1,0,0]], "glow:#5E8DB5", {opacity: 0.4})',
+    );
+    const meshes = h.meshes();
+    const tube = meshes.find((m) => m.geometry instanceof THREE.TubeGeometry)!;
+    const cone = meshes.find((m) => m.geometry instanceof THREE.ConeGeometry)!;
+    const material = tube.material as THREE.Material;
+    expect(material.transparent).toBe(true);
+    expect(material.opacity).toBeCloseTo(0.4);
+    expect(cone.material).toBe(material);
+    expect(tube.children.some((c) => c.name === "edges")).toBe(false);
+  });
+
+  it("curve: true bends smoothly through the middle point and aims the head along the curve", () => {
+    h = mount(lib);
+    h.update(
+      'root = Figure("t", [a])\na = Arrow3D([[0,0,0], [1,1,0], [2,0,0]], "glow:#5E8DB5", {curve: true})',
+    );
+    const meshes = h.meshes();
+    const tube = meshes.find((m) => m.geometry instanceof THREE.TubeGeometry)!;
+    const path = (tube.geometry as THREE.TubeGeometry).parameters.path;
+    // Passes through [1, 1, 0] (Catmull-Rom goes through its points), within the tube radius.
+    let nearest = Infinity;
+    for (let i = 0; i <= 200; i++)
+      nearest = Math.min(nearest, path.getPointAt(i / 200).distanceTo(new THREE.Vector3(1, 1, 0)));
+    expect(nearest).toBeLessThan(0.02);
+    // Smooth: no sharp corner at the top (neighbouring tangents nearly agree).
+    // A polyline would turn 90° at once; the curve turns gradually.
+    for (let t = 0.05; t < 0.9; t += 0.02) {
+      expect(path.getTangentAt(t).angleTo(path.getTangentAt(t + 0.02))).toBeLessThan(0.3);
+    }
+    // The head points down and to the right at the end, like the curve.
+    const cone = meshes.find((m) => m.geometry instanceof THREE.ConeGeometry)!;
+    const tip = new THREE.Vector3(0, 1, 0).applyQuaternion(cone.quaternion);
+    expect(tip.x).toBeGreaterThan(0);
+    expect(tip.y).toBeLessThan(0);
+  });
+
   it("has a tube and a cone, the cone at the last point pointing along the last segment", () => {
     h = mount(lib);
     h.update('root = Figure("t", [a])\na = Arrow3D([[0,0,0], [1,0,0], [1,2,0]])');

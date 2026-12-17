@@ -27,8 +27,12 @@ import { k } from "../parts/primitives";
 export const ARROW_DEFAULT_MAT = "glow:#5E8DB5";
 
 const arrowOptionsSchema = z.object({
-  /** Shaft radius (default 0.018). */
+  /** Shaft radius (default 0.018). Scale it with the object: about 1% of its size. */
   r: z.number().optional(),
+  /** 0..1: see-through arrows for air, light or force over a part (default 1). */
+  opacity: z.number().optional(),
+  /** Bend smoothly through the points instead of turning sharp corners (default false). */
+  curve: z.boolean().optional(),
 });
 
 const arrowProps = z.object({
@@ -99,6 +103,8 @@ const arrow: ThreeComponent<ArrowProps, ArrowInstance> = {
   update(inst, props, ctx, prev) {
     const opts = arrowOptionsSchema.safeParse(props.options ?? {});
     const r = readNumber(opts.success ? opts.data.r : undefined, 0.018, 0.001, 100).value;
+    const opacity = opts.success ? opts.data.opacity : undefined;
+    const smooth = opts.success && opts.data.curve === true;
     const points = arrowPoints(props.points);
     const { part, head } = inst;
 
@@ -110,20 +116,15 @@ const arrow: ThreeComponent<ArrowProps, ArrowInstance> = {
       // The head: a cone 3 radii wide and 8 long, its tip at the last point.
       const headLen = r * 8;
       const last = points[points.length - 1]!;
-      const before = points[points.length - 2]!;
-      const dir = last.clone().sub(before).normalize();
-      // The shaft stops where the head starts (but never goes backwards past the last corner).
-      const segLen = last.distanceTo(before);
-      const shaftEnd = last.clone().addScaledVector(dir, -Math.min(headLen * 0.8, segLen * 0.9));
-      const shaft = [...points.slice(0, -1), shaftEnd];
-      const key = `arrow#${inst.id}:${k(r)}:${shaft.map((p) => `${k(p.x)},${k(p.y)},${k(p.z)}`).join(";")}`;
-      setGeometry(part, ctx, key, () => {
-        const path = new THREE.CurvePath<THREE.Vector3>();
-        for (let i = 1; i < shaft.length; i++) {
-          path.add(new THREE.LineCurve3(shaft[i - 1]!, shaft[i]!));
-        }
-        return new THREE.TubeGeometry(path, Math.max(8, (shaft.length - 1) * 24), r, 12, false);
-      });
+      const { path, dir } =
+        smooth && points.length > 2 ? curvedShaft(points, headLen) : straightShaft(points, headLen);
+      const key = `arrow#${inst.id}:${k(r)}:${smooth ? "c" : "s"}:${points.map((p) => `${k(p.x)},${k(p.y)},${k(p.z)}`).join(";")}`;
+      setGeometry(
+        part,
+        ctx,
+        key,
+        () => new THREE.TubeGeometry(path, Math.max(8, (points.length - 1) * 24), r, 12, false),
+      );
 
       const headKey = `arrowhead:${k(r)}`;
       if (inst.headKey !== headKey) {
@@ -142,7 +143,9 @@ const arrow: ThreeComponent<ArrowProps, ArrowInstance> = {
     const mat = typeof props.mat === "string" ? props.mat : ARROW_DEFAULT_MAT;
     const prevMat =
       typeof prev.mat === "string" ? prev.mat : prev.points ? ARROW_DEFAULT_MAT : undefined;
-    applyPartCommon(part, { mat }, ctx, { mat: prevMat }, {});
+    // Arrows never get feature edges, even when see-through (they'd draw as stripes).
+    part.root.userData.oui3NoEdges = true;
+    applyPartCommon(part, { mat }, ctx, { mat: prevMat }, opacity === undefined ? {} : { opacity });
     head.material = part.mesh!.material;
     applyGrow(inst);
     ctx.figure?.boundsChanged();
@@ -156,6 +159,34 @@ const arrow: ThreeComponent<ArrowProps, ArrowInstance> = {
   },
   node: (inst) => inst.part.root,
 };
+
+/** A polyline shaft that stops where the head starts (never back past the last corner). */
+function straightShaft(points: THREE.Vector3[], headLen: number) {
+  const last = points[points.length - 1]!;
+  const before = points[points.length - 2]!;
+  const dir = last.clone().sub(before).normalize();
+  const segLen = last.distanceTo(before);
+  const shaftEnd = last.clone().addScaledVector(dir, -Math.min(headLen * 0.8, segLen * 0.9));
+  const shaft = [...points.slice(0, -1), shaftEnd];
+  const path = new THREE.CurvePath<THREE.Vector3>();
+  for (let i = 1; i < shaft.length; i++) path.add(new THREE.LineCurve3(shaft[i - 1]!, shaft[i]!));
+  return { path, dir };
+}
+
+/**
+ * A smooth shaft: a Catmull-Rom spline through every point (it passes through each one, unlike
+ * a Bézier), cut short by the head's length, with the head pointing along the curve's end.
+ */
+function curvedShaft(points: THREE.Vector3[], headLen: number) {
+  const curve = new THREE.CatmullRomCurve3(points, false, "centripetal");
+  const length = Math.max(curve.getLength(), 1e-6);
+  const end = Math.max(0.05, 1 - (headLen * 0.8) / length);
+  const samples: THREE.Vector3[] = [];
+  const n = Math.max(16, points.length * 16);
+  for (let i = 0; i <= n; i++) samples.push(curve.getPointAt((i / n) * end));
+  const dir = curve.getTangentAt(1).normalize();
+  return { path: new THREE.CatmullRomCurve3(samples, false, "centripetal"), dir };
+}
 
 /** Show the first `grow` fraction of the shaft; the head appears when the shaft is done. */
 function applyGrow(inst: ArrowInstance) {
@@ -173,6 +204,6 @@ export const Arrow3D = defineComponent({
   name: "Arrow3D",
   props: arrowProps,
   description:
-    "A thick glowing arrow through 3D points [[x,y,z], …], head on the last point: data flow, airflow, thrust, force.",
+    "A thick glowing arrow through 3D points [[x,y,z], …], head on the last point: data flow, airflow, thrust, force. options: r (thickness), opacity (see-through flow), curve (bend smoothly through the points).",
   component: arrow,
 });
