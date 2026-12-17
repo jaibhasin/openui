@@ -74,7 +74,7 @@ Other options of `createRenderer(container, options)`:
 | Stack     | `children[], direction?`                  | `root = Stack([title, fig, controls])`                       |
 | Card      | `title, children?[]`                      | `Card("Specs", [weight, table])`                             |
 | Tabs      | `items[{value, label, children}], value?` | `Tabs([{value: "a", label: "Specs", children: [m1]}], $tab)` |
-| Text      | `text, variant?`                          | `Text("How a jet engine works", "heading")`                  |
+| Text      | `text, variant?`                          | `Text("How a heat pump works", "heading")`                   |
 | Tag       | `text, color?`                            | `Tag("in stock", "green")`                                   |
 | Metric    | `label, value`                            | `Metric("Weight (g)", 171)`                                  |
 | Table     | `columns[]`                               | `Table([Col("Part", names), Col("Grams", grams)])`           |
@@ -94,42 +94,47 @@ Other options of `createRenderer(container, options)`:
 
 **3D figure, shapes and assemblies**
 
-| Component | Arguments                                                               | Example                                                                       |
-| --------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Figure    | `title?, children[], options?{tilt, spin, height, background, outline}` | `Figure("Desk fan", [fan, lHub], {height: 320, tilt: 25})`                    |
-| Box       | `size?, at?, mat?, options?, onClick?`                                  | `Box([1.6, 0.06, 1], [0, 0, 0], "paint:#2F6B3A")`                             |
-| Cyl       | `r?, h?, at?, mat?, options?{axis, rTop, segments, …}, onClick?`        | `Cyl(0.02, 0.12, [0, 0.09, 0.4], "gold")`                                     |
-| Sphere    | `r?, at?, mat?, options?, onClick?`                                     | `Sphere(0.07, [0, 0, 0], "chrome")`                                           |
-| Torus     | `r?, tube?, at?, mat?, options?, onClick?` (flat in x–z)                | `Torus(0.4, 0.02, [0, 0, 0], "steel", {rotate: [90, 0, 0]})`                  |
-| Plane     | `size?(Vec2), at?, mat?, options?, onClick?`                            | `Plane([2, 2], [0, 0, 0], "ceramic")`                                         |
-| Tube      | `points[], radius?, at?, mat?, options?, onClick?`                      | `Tube([[0, 0, 0], [0, 0.6, 0], [0.3, 0.9, 0]], 0.02, [0, 0, 0], "chrome")`    |
-| Lathe     | `profile[](Vec2 r,y), at?, mat?, options?{axis, segments, …}, onClick?` | `Lathe([[0, 0], [0.3, 0], [0.08, 0.09]], [0, 0, 0], "black")`                 |
-| Extrude   | `outline[](Vec2), depth?, at?, mat?, options?, onClick?`                | `Extrude([[0, 0], [0.2, -0.05], [0.2, 0.05]], 0.01, [0, 0, 0], "plastic")`    |
-| Group     | `children[], at?, options?{spin, spinAxis, explode, …}, onClick?`       | `Group([pcb, chip], [0, 0, 0], {explode: $explode})`                          |
-| Repeat    | `part, count, layout?{ring \| line}, at?, options?`                     | `Repeat(blade, 5, {ring: {radius: 0.17, axis: "z"}}, [0, 0, 0], {spin: 1.5})` |
+| Component | Arguments                                                                       | Example                                                                       |
+| --------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Figure    | `title?, children[], options?{tilt, spin, height, background, outline, shadow}` | `Figure("Desk fan", [fan, lHub], {height: 320, tilt: 25})`                    |
+| Box       | `size?, at?, mat?, options?, onClick?`                                          | `Box([1.6, 0.06, 1], [0, 0, 0], "paint:#2F6B3A")`                             |
+| Cyl       | `r?, h?, at?, mat?, options?{axis, rTop, segments, …}, onClick?`                | `Cyl(0.02, 0.12, [0, 0.09, 0.4], "gold")`                                     |
+| Sphere    | `r?, at?, mat?, options?, onClick?`                                             | `Sphere(0.07, [0, 0, 0], "chrome")`                                           |
+| Torus     | `r?, tube?, at?, mat?, options?, onClick?` (flat in x–z)                        | `Torus(0.4, 0.02, [0, 0, 0], "steel", {rotate: [90, 0, 0]})`                  |
+| Plane     | `size?(Vec2), at?, mat?, options?, onClick?`                                    | `Plane([2, 2], [0, 0, 0], "ceramic")`                                         |
+| Tube      | `points[], radius?, at?, mat?, options?, onClick?`                              | `Tube([[0, 0, 0], [0, 0.6, 0], [0.3, 0.9, 0]], 0.02, [0, 0, 0], "chrome")`    |
+| Lathe     | `profile[](Vec2 r,y), at?, mat?, options?{axis, segments, …}, onClick?`         | `Lathe([[0, 0], [0.3, 0], [0.08, 0.09]], [0, 0, 0], "black")`                 |
+| Extrude   | `outline[](Vec2), depth?, at?, mat?, options?, onClick?`                        | `Extrude([[0, 0], [0.2, -0.05], [0.2, 0.05]], 0.01, [0, 0, 0], "plastic")`    |
+| Group     | `children[], at?, options?{spin, spinAxis, explode, …}, onClick?`               | `Group([pcb, chip], [0, 0, 0], {explode: $explode})`                          |
+| Repeat    | `part, count, layout?{ring \| line}, at?, options?`                             | `Repeat(blade, 5, {ring: {radius: 0.17, axis: "z"}}, [0, 0, 0], {spin: 1.5})` |
 
 Materials (`mat`) are presets — `alu`, `steel`, `chrome`, `black`, `plastic`, `rubber`, `glass`,
-`gold`, `copper`, `ceramic` — `paint:#hex`, `glow:#hex` for lit-up parts, or `wire:#hex` for a wireframe.
+`gold`, `copper`, `ceramic` — `paint:#hex`, `glow:#hex` for lit-up parts, `wire:#hex` for a
+wireframe, or `ghost` / `ghost:#hex` for a see-through casing in a cutaway (it keeps a visible rim
+and edges).
+
+**Cutaways and exploded views** compose from these: make the casing `ghost`, place the internals
+inside it, and put the layers in a `Group` with `options.explode` bound to a Slider.
 
 **Callouts and motion (inside a Figure)**
 
-| Component | Arguments                                      | Example                                                   |
-| --------- | ---------------------------------------------- | --------------------------------------------------------- |
-| Label     | `target, text, options?{side}`                 | `Label(chip, "processor")`                                |
-| Arrow3D   | `points[], mat?, options?{r}`                  | `Arrow3D([[-0.2, 1.2, 0], [0.4, 1.05, 0]])`               |
-| Flow      | `path[], color?, options?{speed, count, size}` | `Flow([[0, 0, 0.1], [0, 0, 0.9]], "#7FB7E6")`             |
-| Note      | `text, at(Vec3 or Vec2), color?`               | `Note("air flows out the front", [0.7, 1.1, 0.3], "sky")` |
-| Badge     | `n, at(Vec3 or Vec2)`                          | `Badge(1, [0.2, 0.3, 0])`                                 |
+| Component | Arguments                                      | Example                                                                                       |
+| --------- | ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Label     | `target, text, options?{side, tone}`           | `Label(coil, "heating coil", {tone: "peach", side: "above"})`                                 |
+| Arrow3D   | `points[], mat?, options?{r, opacity, curve}`  | `Arrow3D([[0, 0, 0], [0.5, 0.3, 0], [1, 0, 0]], "glow:#5E8DB5", {opacity: 0.5, curve: true})` |
+| Flow      | `path[], color?, options?{speed, count, size}` | `Flow([[0, 0, 0.1], [0, 0, 0.9]], "#7FB7E6")`                                                 |
+| Note      | `text, at(Vec3 or Vec2), color?`               | `Note("air flows out the front", [0.7, 1.1, 0.3], "sky")`                                     |
+| Badge     | `n, at(Vec3 or Vec2)`                          | `Badge(1, [0.2, 0.3, 0])`                                                                     |
 
 **Sketch diagrams and photos**
 
-| Component | Arguments                                               | Example                                                                     |
-| --------- | ------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Paper     | `title?, heading?, children[], options?{width, height}` | `Paper("Request path", "What happens when you press play", [app, cdn, a1])` |
-| Node      | `text, at, size?, tone?`                                | `Node("CDN", [300, 120], [120, 60], "mint")`                                |
-| Arrow     | `from (Vec2 or Node), to, tone?`                        | `Arrow(app, cdn, "ink")`                                                    |
-| Sketch    | `text, at, size?`                                       | `Sketch("cached here", [320, 200])`                                         |
-| Photo     | `source, caption?, tilt?`                               | `Photo("raspberry pi camera module", "The real part", -2)`                  |
+| Component | Arguments                                               | Example                                                            |
+| --------- | ------------------------------------------------------- | ------------------------------------------------------------------ |
+| Paper     | `title?, heading?, children[], options?{width, height}` | `Paper("plant kitchen", "How a leaf makes food", [sun, leaf, a1])` |
+| Node      | `text, at, size?, tone?`                                | `Node("CDN", [300, 120], [120, 60], "mint")`                       |
+| Arrow     | `from (Vec2 or Node), to, tone?`                        | `Arrow(app, cdn, "ink")`                                           |
+| Sketch    | `text, at, size?`                                       | `Sketch("cached here", [320, 200])`                                |
+| Photo     | `source, caption?, tilt?`                               | `Photo("espresso machine portafilter", "The real part", -2)`       |
 
 The full signatures and descriptions are what `threeLibrary.prompt(promptOptions)` puts in the
 model's system prompt; `threeLibrary.toSpec()` returns them as data.
@@ -160,16 +165,16 @@ update(text) ─▶ lang-core runtime ─▶ element tree ─▶ reconciler ─�
 - **On-demand frames**. A frame is drawn only after a change or while something animates (spin,
   flow, enter animations, camera easing), so an idle page costs nothing. Motion respects
   `prefers-reduced-motion`.
-- **Auto-framing**. The camera eases to fit the growing scene's bounding sphere from a
-  three-quarter view. The user can orbit once the reply has finished streaming.
+- **Auto-framing**. The camera eases to fit every corner of the growing scene's box from a
+  three-quarter view, keeping a strip beside it for callout tags; a spinning scene is fitted by
+  the cylinder it sweeps, so it never drifts out of view. A soft contact shadow sits under the
+  object. The user can orbit once the reply has finished streaming.
 
 ## Known limits
 
 - A popup that opens over a Figure (a Select's list, for example) draws under its 3D, because the
   shared canvas sits above the page.
 - The 3D can trail a fast scroll by one frame.
-- Auto-framing fits a bounding sphere with a 25% margin, so wide, flat scenes look small. This
-  keeps the camera from jumping as parts arrive and leaves room for labels.
 - `Photo` needs a host `resolveImage`; the example's one uses Wikimedia Commons.
 
 ## Spec coverage
@@ -181,7 +186,7 @@ spec-fixture tests (`src/__tests__/spec-fixtures.test.ts`) also render every pro
 
 | Feature                                                       | Shown in                                                                                                                                                                                                                                                                        |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Streaming, forward references                                 | every sample ([dev-sample](../../examples/threejs-showcase/recordings/dev-sample.json))                                                                                                                                                                                         |
+| Streaming, forward references                                 | every sample ([dev-cutaway](../../examples/threejs-showcase/recordings/dev-cutaway.json))                                                                                                                                                                                       |
 | `$state` with `@Set` / `@Reset`                               | [dev-tools](../../examples/threejs-showcase/recordings/dev-tools.json) (`@Set`), [dev-coverage](../../examples/threejs-showcase/recordings/dev-coverage.json) (`@Reset`)                                                                                                        |
 | `$binding` on Input, Slider, Toggle driving 3D                | [dev-tools](../../examples/threejs-showcase/recordings/dev-tools.json) (Input), [dev-ui-3d](../../examples/threejs-showcase/recordings/dev-ui-3d.json) and [dev-coverage](../../examples/threejs-showcase/recordings/dev-coverage.json) (Slider → `explode`, Toggle → `hidden`) |
 | `@ToAssistant`, `@OpenUrl`, `@Run`, `Action([...])`           | [dev-coverage](../../examples/threejs-showcase/recordings/dev-coverage.json) (`@ToAssistant`, `@OpenUrl`, `Action`), [dev-tools](../../examples/threejs-showcase/recordings/dev-tools.json) (`@Run`)                                                                            |

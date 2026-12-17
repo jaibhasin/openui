@@ -42,9 +42,9 @@ let stopPatch: (() => void) | null = null;
 
 /** A starting patch for each sample: something small worth changing. */
 const SAMPLE_PATCHES: Record<string, string> = {
-  "dev-sample": 'chip = Box([0.43, 0.44, 0.08], [0.2, 1.0, -0.02], "gold", { bevel: 0.03 })',
-  "dev-ui-3d": 'chip = Box([0.16, 0.16, 0.03], [0, 0.45, 0.03], "copper", {pulse: true})',
-  "dev-sketch": 'cdn = Node("CDN edge (cached)", [150, 156], [110, 34], "mint")',
+  "dev-cutaway": 'turn = Torus(0.22, 0.012, [0, 0, 0], "glow:#D64545", {rotate: [0, 0, 90]})',
+  "dev-ui-3d": 'cap = Box([0.9, 0.32, 0.9], [0, 0.95, 0], "paint:#5E8DB5", {bevel: 0.12})',
+  "dev-sketch": 'leaf = Node("Leaf (chloroplasts)", [170, 93], [130, 34], "mint")',
 };
 
 const eventsEl = $("events");

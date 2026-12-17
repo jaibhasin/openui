@@ -51,9 +51,9 @@ export const demoTools = {
     await delay(600);
     return {
       rows: [
-        { part: "Display", value: "6.1 in OLED" },
-        { part: "Chip", value: "6-core, 3 nm" },
-        { part: "Battery", value: "3,300 mAh" },
+        { part: "Frame", value: "aluminium, 1.6 kg" },
+        { part: "Gears", value: "2 × 11-speed" },
+        { part: "Tyres", value: "28 mm" },
       ],
     };
   },

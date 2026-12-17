@@ -29,10 +29,10 @@ reload at once without a build.
 
 | Sample         | What it shows                                                                                                                                                               |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dev-sample`   | A desk fan streaming in, parts entering one by one, labels                                                                                                                  |
-| `dev-ui-3d`    | HTML controls beside a Figure; a Slider driving a 3D prop; `pulse`                                                                                                          |
-| `dev-sketch`   | A Paper diagram: Nodes, Arrows, Sketch notes, Badges                                                                                                                        |
-| `dev-tools`    | `Query` (loading, then data), `Mutation`, a validated Form, `@Set`, `@Run`, `@Each`                                                                                         |
+| `dev-cutaway`  | A hair dryer cutaway streaming in: a ghost shell, parts inside, toned labels, airflow arrows, a sticky note                                                                 |
+| `dev-ui-3d`    | An exploded keyboard key: HTML controls beside a Figure, a Slider driving `explode`, `pulse`                                                                                |
+| `dev-sketch`   | A Paper diagram (how a leaf makes food): Nodes, Arrows, Sketch notes, Badges                                                                                                |
+| `dev-tools`    | Bike specs: `Query` (loading, then data), `Mutation`, a validated Form, `@Set`, `@Run`, `@Each`                                                                             |
 | `dev-coverage` | Explode Slider, show/hide Toggle, `@Reset`, a clickable 3D part, `@ToAssistant`, `@OpenUrl`, `@Each` pins, and an unknown component that is reported while the rest renders |
 | `dev-gallery`  | Lathe, Tube, Extrude, Torus, Repeat with spin, Flow, Arrow3D, Note, Photo, Tabs                                                                                             |
 
@@ -78,12 +78,12 @@ plain text, and the page feeds it to `renderer.update()` chunk by chunk.
 With the proxy running:
 
 ```sh
-pnpm --filter threejs-showcase record iphone "show me how an iPhone is put together" "iPhone teardown"
+pnpm --filter threejs-showcase record espresso "how does an espresso machine work?" "Espresso machine"
 ```
 
-This writes `recordings/iphone.json` with the chunk timings, and it appears in the Scene menu. The
-plan's recordings are `iphone`, `jet-engine`, `netflix-requests`, `raspberry-pi-camera` and
-`explode-slider`.
+This writes `recordings/espresso.json` with the chunk timings, and it appears in the Scene menu.
+Pick subjects of your own for recordings: the point is to show that the renderer handles any
+object, process or system the model chooses to draw.
 
 ## Tests
 

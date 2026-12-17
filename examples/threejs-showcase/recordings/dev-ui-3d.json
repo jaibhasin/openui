@@ -1,471 +1,447 @@
 {
   "title": "Dev: UI + 3D (hand-written)",
-  "prompt": "what's inside a phone? let me pull it apart",
+  "prompt": "what's inside a keyboard key? let me pull it apart",
   "model": "none — hand-written dev sample",
   "chunks": [
     {
       "t": 0,
-      "text": "root = Stack"
+      "text": "root ="
     },
     {
-      "t": 39,
-      "text": "([ti"
+      "t": 47,
+      "text": " Stack(["
     },
     {
       "t": 73,
-      "text": "tle, Card(\"I"
+      "text": "title, Card("
     },
     {
-      "t": 105,
-      "text": "nside the "
+      "t": 108,
+      "text": "\"Inside "
     },
     {
-      "t": 137,
-      "text": "phone\", [f"
+      "t": 150,
+      "text": "a keyboard k"
     },
     {
-      "t": 160,
-      "text": "ig, slider]"
+      "t": 186,
+      "text": "ey\", [fig, s"
     },
     {
-      "t": 200,
-      "text": "), facts])"
+      "t": 225,
+      "text": "lider]), fact"
     },
     {
-      "t": 221,
-      "text": "\ntitle "
+      "t": 252,
+      "text": "s])\ntitle"
     },
     {
-      "t": 243,
-      "text": "= Text("
+      "t": 293,
+      "text": " = Text(\"Wha"
     },
     {
-      "t": 277,
-      "text": "\"What'"
+      "t": 314,
+      "text": "t happens wh"
     },
     {
-      "t": 300,
-      "text": "s inside "
+      "t": 348,
+      "text": "en you press a"
     },
     {
-      "t": 339,
-      "text": "a ph"
+      "t": 392,
+      "text": " key\", "
     },
     {
-      "t": 362,
-      "text": "one\""
+      "t": 427,
+      "text": "\"heading\")\nfig"
     },
     {
-      "t": 400,
-      "text": ", \"hea"
+      "t": 467,
+      "text": " = Figure(\""
     },
     {
-      "t": 437,
-      "text": "ding\""
+      "t": 504,
+      "text": "Exploded view\""
     },
     {
-      "t": 468,
-      "text": ")\nfi"
+      "t": 551,
+      "text": ", [key, l"
     },
     {
-      "t": 490,
-      "text": "g = Fig"
+      "t": 581,
+      "text": "Cap, lSpring,"
     },
     {
-      "t": 529,
-      "text": "ure(\"Explo"
+      "t": 610,
+      "text": " lConta"
     },
     {
-      "t": 553,
-      "text": "ded view"
+      "t": 638,
+      "text": "ct], {hei"
     },
     {
-      "t": 584,
-      "text": "\", [phone"
+      "t": 666,
+      "text": "ght: 320, tilt"
     },
     {
-      "t": 619,
-      "text": ", lb,"
+      "t": 702,
+      "text": ": 22})\nkey ="
     },
     {
-      "t": 642,
-      "text": " lc, ls], {"
+      "t": 748,
+      "text": " Group"
     },
     {
-      "t": 676,
-      "text": "height: 320"
+      "t": 776,
+      "text": "([cap, stem"
     },
     {
-      "t": 711,
-      "text": ", tilt: "
+      "t": 811,
+      "text": ", spring,"
     },
     {
-      "t": 733,
-      "text": "18})\np"
+      "t": 836,
+      "text": " housing, cont"
     },
     {
-      "t": 756,
-      "text": "hone = Gr"
+      "t": 857,
+      "text": "act, plat"
     },
     {
-      "t": 799,
-      "text": "oup([bac"
+      "t": 887,
+      "text": "e], [0, 0, "
     },
     {
-      "t": 834,
-      "text": "k, bat"
+      "t": 934,
+      "text": "0], {explo"
     },
     {
-      "t": 870,
-      "text": "tery"
+      "t": 958,
+      "text": "de: $expl"
     },
     {
-      "t": 896,
-      "text": ", board, chi"
-    },
-    {
-      "t": 927,
-      "text": "p, scr"
-    },
-    {
-      "t": 969,
-      "text": "een], [0, 0,"
-    },
-    {
-      "t": 989,
-      "text": " 0], {explod"
+      "t": 986,
+      "text": "ode})\ncap"
     },
     {
       "t": 1018,
-      "text": "e: $e"
+      "text": " = Box(["
     },
     {
-      "t": 1060,
-      "text": "xplode})"
+      "t": 1053,
+      "text": "0.9, 0.32, "
     },
     {
-      "t": 1096,
-      "text": "\nback = B"
+      "t": 1079,
+      "text": "0.9], [0, 0.95"
     },
     {
-      "t": 1121,
-      "text": "ox([0.72,"
+      "t": 1112,
+      "text": ", 0], \"paint:"
     },
     {
-      "t": 1165,
-      "text": " 1.46, "
+      "t": 1151,
+      "text": "#E9E4D8\", {"
     },
     {
-      "t": 1202,
-      "text": "0.06], [0, 0"
+      "t": 1186,
+      "text": "bevel: 0.1"
     },
     {
-      "t": 1246,
-      "text": ", -0.06], \"p"
+      "t": 1226,
+      "text": "2})\nstem = Box"
     },
     {
-      "t": 1276,
-      "text": "aint:#3"
+      "t": 1257,
+      "text": "([0.12, 0.3,"
     },
     {
-      "t": 1315,
-      "text": "43940\","
+      "t": 1284,
+      "text": " 0.12], [0,"
     },
     {
-      "t": 1360,
-      "text": " {bevel"
+      "t": 1314,
+      "text": " 0.66, 0"
     },
     {
-      "t": 1392,
-      "text": ": 0.06}"
+      "t": 1345,
+      "text": "], \"paint:#C0"
     },
     {
-      "t": 1418,
-      "text": ")\nbattery = "
+      "t": 1391,
+      "text": "392B\")"
     },
     {
-      "t": 1453,
-      "text": "Box([0.6,"
+      "t": 1435,
+      "text": "\nsprin"
     },
     {
-      "t": 1496,
-      "text": " 0.8"
+      "t": 1467,
+      "text": "g = Rep"
     },
     {
-      "t": 1516,
-      "text": ", 0.04],"
+      "t": 1489,
+      "text": "eat(turn, 6, {"
     },
     {
-      "t": 1551,
-      "text": " [0, -0."
+      "t": 1515,
+      "text": "line: {step"
     },
     {
-      "t": 1577,
-      "text": "25, 0], \""
+      "t": 1539,
+      "text": ": [0, 0.04"
     },
     {
-      "t": 1611,
-      "text": "paint:#4A"
+      "t": 1576,
+      "text": "5, 0]}}"
     },
     {
-      "t": 1642,
-      "text": "5568\""
+      "t": 1623,
+      "text": ", [0, 0.3, 0]"
     },
     {
       "t": 1669,
-      "text": ", {be"
+      "text": ")\nturn = Toru"
     },
     {
-      "t": 1696,
-      "text": "vel: 0.02})"
+      "t": 1716,
+      "text": "s(0.11, 0.01"
     },
     {
-      "t": 1722,
-      "text": "\nboard = "
+      "t": 1744,
+      "text": "2, [0,"
     },
     {
-      "t": 1748,
-      "text": "Box([0.6, 0"
+      "t": 1771,
+      "text": " 0, 0]"
     },
     {
-      "t": 1787,
-      "text": ".4, "
+      "t": 1791,
+      "text": ", \"steel\")\n"
     },
     {
-      "t": 1822,
-      "text": "0.02], [0"
+      "t": 1817,
+      "text": "housing = Bo"
     },
     {
-      "t": 1867,
-      "text": ", 0.4"
+      "t": 1851,
+      "text": "x([0.6, 0.36"
     },
     {
-      "t": 1908,
-      "text": "5, 0]"
+      "t": 1878,
+      "text": ", 0.6], [0, 0"
     },
     {
-      "t": 1940,
-      "text": ", \"pain"
+      "t": 1905,
+      "text": ".36, 0], "
     },
     {
-      "t": 1975,
-      "text": "t:#2F6"
+      "t": 1951,
+      "text": "\"ghost:"
     },
     {
-      "t": 2008,
-      "text": "B3A\")\nchi"
+      "t": 1985,
+      "text": "#7A8B9"
     },
     {
-      "t": 2030,
-      "text": "p = Box([0"
+      "t": 2032,
+      "text": "9\", {bevel:"
     },
     {
-      "t": 2064,
-      "text": ".16, 0.16,"
+      "t": 2079,
+      "text": " 0.04}"
     },
     {
-      "t": 2107,
-      "text": " 0.03"
-    },
-    {
-      "t": 2150,
-      "text": "], [0,"
+      "t": 2126,
+      "text": ")\nconta"
     },
     {
       "t": 2175,
-      "text": " 0.45,"
+      "text": "ct = Box([0"
     },
     {
-      "t": 2195,
-      "text": " 0.03]"
+      "t": 2215,
+      "text": ".2, 0.04"
     },
     {
-      "t": 2233,
-      "text": ", \"gold\", {"
+      "t": 2241,
+      "text": ", 0.08]"
     },
     {
-      "t": 2278,
-      "text": "pulse:"
+      "t": 2277,
+      "text": ", [0.2"
     },
     {
-      "t": 2317,
-      "text": " true})\nscr"
+      "t": 2320,
+      "text": ", 0.22, 0], "
     },
     {
-      "t": 2358,
-      "text": "een = Box"
+      "t": 2361,
+      "text": "\"gold\", {p"
     },
     {
-      "t": 2382,
-      "text": "([0.7, 1.44,"
+      "t": 2381,
+      "text": "ulse: "
     },
     {
-      "t": 2419,
-      "text": " 0.01]"
+      "t": 2428,
+      "text": "true})\n"
     },
     {
-      "t": 2439,
-      "text": ", [0"
+      "t": 2468,
+      "text": "plate = Box([1"
     },
     {
-      "t": 2484,
-      "text": ", 0, "
+      "t": 2489,
+      "text": ".3, 0.06, 1.3"
     },
     {
-      "t": 2520,
-      "text": "0.06],"
+      "t": 2534,
+      "text": "], [0, 0.12, 0"
     },
     {
-      "t": 2553,
-      "text": " \"black"
+      "t": 2582,
+      "text": "], \"paint:#2"
     },
     {
-      "t": 2579,
-      "text": "\", {"
+      "t": 2614,
+      "text": "F6B3A\")\n"
     },
     {
-      "t": 2607,
-      "text": "opacity"
+      "t": 2655,
+      "text": "lCap = Label("
     },
     {
-      "t": 2636,
-      "text": ": 0.85})\nlb "
+      "t": 2686,
+      "text": "cap, \"ke"
     },
     {
-      "t": 2663,
-      "text": "= Label(b"
+      "t": 2718,
+      "text": "ycap\", {tone:"
     },
     {
-      "t": 2691,
-      "text": "attery, \"bat"
+      "t": 2754,
+      "text": " \"sky\"})\n"
     },
     {
-      "t": 2724,
-      "text": "tery\")"
+      "t": 2792,
+      "text": "lSpring = La"
     },
     {
-      "t": 2745,
-      "text": "\nlc = Lab"
+      "t": 2822,
+      "text": "bel(spring, "
     },
     {
-      "t": 2779,
-      "text": "el(chip, \"A-"
+      "t": 2854,
+      "text": "\"spring"
     },
     {
-      "t": 2812,
-      "text": "series chip\""
+      "t": 2883,
+      "text": " pushes it bac"
     },
     {
-      "t": 2836,
-      "text": ")\nls = Label"
+      "t": 2932,
+      "text": "k\", {tone: "
     },
     {
-      "t": 2860,
-      "text": "(screen, \"di"
+      "t": 2978,
+      "text": "\"mint\"})\nlCont"
     },
     {
-      "t": 2896,
-      "text": "spla"
+      "t": 3003,
+      "text": "act = Label"
     },
     {
-      "t": 2930,
-      "text": "y\")\nsl"
+      "t": 3027,
+      "text": "(contact, "
     },
     {
-      "t": 2969,
-      "text": "ider"
+      "t": 3063,
+      "text": "\"contacts cl"
     },
     {
-      "t": 3013,
-      "text": " = Sli"
+      "t": 3111,
+      "text": "ose the ci"
     },
     {
-      "t": 3038,
-      "text": "der(\"e"
+      "t": 3136,
+      "text": "rcuit\", {t"
     },
     {
-      "t": 3073,
-      "text": "xplod"
+      "t": 3160,
+      "text": "one: \"lemon"
     },
     {
-      "t": 3110,
-      "text": "e\", "
+      "t": 3195,
+      "text": "\"})\nslider "
     },
     {
-      "t": 3140,
-      "text": "0, 1, 0.01, "
+      "t": 3230,
+      "text": "= Slider(\"ex"
     },
     {
-      "t": 3176,
-      "text": "$explode, \"E"
+      "t": 3260,
+      "text": "plode\", 0, 1"
     },
     {
-      "t": 3211,
-      "text": "xplod"
+      "t": 3280,
+      "text": ", 0.01, "
     },
     {
-      "t": 3248,
-      "text": "e\")\n"
+      "t": 3316,
+      "text": "$explod"
     },
     {
-      "t": 3275,
-      "text": "facts ="
+      "t": 3357,
+      "text": "e, \"Expl"
     },
     {
-      "t": 3303,
-      "text": " Tab"
+      "t": 3384,
+      "text": "ode\")\nfacts"
     },
     {
-      "t": 3347,
-      "text": "le([C"
+      "t": 3416,
+      "text": " = Tab"
     },
     {
-      "t": 3383,
-      "text": "ol(\"Part\", "
+      "t": 3459,
+      "text": "le([Col(\"Part"
     },
     {
-      "t": 3420,
-      "text": "[\"Di"
+      "t": 3506,
+      "text": "\", [\"Keycap\", "
     },
     {
-      "t": 3464,
-      "text": "splay"
+      "t": 3546,
+      "text": "\"Spring\", \"Con"
     },
     {
-      "t": 3498,
-      "text": "\", \"Logic"
+      "t": 3566,
+      "text": "tacts\"]), Co"
     },
     {
-      "t": 3537,
-      "text": " board\", \"Ba"
+      "t": 3604,
+      "text": "l(\"Travel (m"
     },
     {
-      "t": 3576,
-      "text": "ttery\"]), Co"
+      "t": 3650,
+      "text": "m)\", ["
     },
     {
-      "t": 3602,
-      "text": "l(\"Share"
+      "t": 3674,
+      "text": "4, 4, "
     },
     {
-      "t": 3636,
-      "text": " of weight ("
+      "t": 3697,
+      "text": "2])])\n"
     },
     {
-      "t": 3673,
-      "text": "%)\", [22, 1"
+      "t": 3717,
+      "text": "$explode = "
     },
     {
-      "t": 3709,
-      "text": "2, 28])"
-    },
-    {
-      "t": 3751,
-      "text": "])\n$explode "
-    },
-    {
-      "t": 3779,
-      "text": "= 0.35"
+      "t": 3765,
+      "text": "0.35\n"
     }
   ]
 }

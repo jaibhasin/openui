@@ -1,323 +1,295 @@
 {
   "title": "Dev: sketch diagram (hand-written)",
-  "prompt": "how does a video start playing",
+  "prompt": "how does a leaf make food?",
   "model": "none — hand-written dev sample",
   "chunks": [
     {
       "t": 0,
-      "text": "root = St"
+      "text": "root ="
     },
     {
-      "t": 24,
-      "text": "ack([map])"
+      "t": 47,
+      "text": " Stack(["
     },
     {
-      "t": 64,
-      "text": "\nmap"
+      "t": 73,
+      "text": "map])\nmap = "
     },
     {
-      "t": 86,
-      "text": " = Paper(\"re"
+      "t": 108,
+      "text": "Paper(\"p"
     },
     {
-      "t": 109,
-      "text": "quest map"
+      "t": 150,
+      "text": "lant kitchen"
     },
     {
-      "t": 147,
-      "text": "\", \""
+      "t": 186,
+      "text": "\", \"How a le"
     },
     {
-      "t": 183,
-      "text": "From ta"
+      "t": 225,
+      "text": "af makes food"
     },
     {
-      "t": 204,
-      "text": "p to "
+      "t": 252,
+      "text": "\", [sun, "
     },
     {
-      "t": 237,
-      "text": "playback\","
-    },
-    {
-      "t": 259,
-      "text": " [app, "
-    },
-    {
-      "t": 281,
-      "text": "api, auth, c"
+      "t": 293,
+      "text": "water, air, "
     },
     {
       "t": 314,
-      "text": "dn, "
+      "text": "leaf, sugar,"
     },
     {
-      "t": 352,
-      "text": "playe"
+      "t": 348,
+      "text": " oxygen, a1, a"
     },
     {
-      "t": 379,
-      "text": "r, a"
+      "t": 392,
+      "text": "2, a3, "
     },
     {
-      "t": 417,
-      "text": "1, a2, a3,"
+      "t": 427,
+      "text": "a4, a5, b1, b2"
     },
     {
-      "t": 438,
-      "text": " a4, b1"
+      "t": 467,
+      "text": ", b3, tip])"
     },
     {
-      "t": 459,
-      "text": ", b2, b3, ti"
+      "t": 504,
+      "text": "\nsun = Node(\"S"
     },
     {
-      "t": 483,
-      "text": "p])\napp "
+      "t": 551,
+      "text": "unlight\","
     },
     {
-      "t": 516,
-      "text": "= Node"
+      "t": 581,
+      "text": " [20, 20], [1"
     },
     {
-      "t": 553,
-      "text": "(\"App"
+      "t": 610,
+      "text": "10, 34]"
     },
     {
-      "t": 591,
-      "text": "\", [20, "
+      "t": 638,
+      "text": ", \"lemon\""
     },
     {
-      "t": 628,
-      "text": "93], ["
+      "t": 666,
+      "text": ")\nwater = Node"
     },
     {
-      "t": 651,
-      "text": "90, 34]"
+      "t": 702,
+      "text": "(\"Water\", [2"
     },
     {
-      "t": 682,
-      "text": ", \"sk"
+      "t": 748,
+      "text": "0, 93]"
     },
     {
-      "t": 719,
-      "text": "y\")\na"
+      "t": 776,
+      "text": ", [110, 34]"
     },
     {
-      "t": 757,
-      "text": "pi ="
+      "t": 811,
+      "text": ", \"sky\")\n"
     },
     {
-      "t": 796,
-      "text": " Node(\""
+      "t": 836,
+      "text": "air = Node(\"CO"
     },
     {
-      "t": 831,
-      "text": "API gateway\""
+      "t": 857,
+      "text": "2 from ai"
     },
     {
-      "t": 864,
-      "text": ", [150, 3"
+      "t": 887,
+      "text": "r\", [20, 16"
     },
     {
-      "t": 898,
-      "text": "0], [110, 3"
+      "t": 934,
+      "text": "6], [110, "
     },
     {
-      "t": 929,
-      "text": "4], \"min"
+      "t": 958,
+      "text": "34], \"lil"
     },
     {
-      "t": 956,
-      "text": "t\")\nau"
+      "t": 986,
+      "text": "ac\")\nleaf"
     },
     {
-      "t": 998,
-      "text": "th = No"
+      "t": 1018,
+      "text": " = Node("
     },
     {
-      "t": 1020,
-      "text": "de(\"Auth"
+      "t": 1053,
+      "text": "\"Leaf\", [18"
     },
     {
-      "t": 1056,
-      "text": "\", [300, 30"
+      "t": 1079,
+      "text": "0, 93], [90, 3"
     },
     {
-      "t": 1086,
-      "text": "], [80, 34]"
+      "t": 1112,
+      "text": "4], \"mint\")\ns"
     },
     {
-      "t": 1115,
-      "text": ", \"li"
+      "t": 1151,
+      "text": "ugar = Node"
     },
     {
-      "t": 1138,
-      "text": "lac\")\ncdn = "
+      "t": 1186,
+      "text": "(\"Sugar\", "
     },
     {
-      "t": 1171,
-      "text": "Node(\""
+      "t": 1226,
+      "text": "[320, 50], [80"
     },
     {
-      "t": 1215,
-      "text": "CDN edge\""
+      "t": 1257,
+      "text": ", 34], \"peac"
     },
     {
-      "t": 1239,
-      "text": ", [150, 156"
+      "t": 1284,
+      "text": "h\")\noxygen "
     },
     {
-      "t": 1272,
-      "text": "], ["
+      "t": 1314,
+      "text": "= Node(\""
     },
     {
-      "t": 1313,
-      "text": "110, "
+      "t": 1345,
+      "text": "Oxygen\", [320"
     },
     {
-      "t": 1357,
-      "text": "34], \"peach\""
+      "t": 1391,
+      "text": ", 136]"
     },
     {
-      "t": 1395,
-      "text": ")\nplayer "
+      "t": 1435,
+      "text": ", [80,"
     },
     {
-      "t": 1425,
-      "text": "= Node(\"P"
+      "t": 1467,
+      "text": " 34], \""
     },
     {
-      "t": 1464,
-      "text": "layer\", [30"
+      "t": 1489,
+      "text": "sky\")\na1 = Arr"
     },
     {
-      "t": 1502,
-      "text": "0, 156], [8"
+      "t": 1515,
+      "text": "ow(sun, lea"
     },
     {
-      "t": 1524,
-      "text": "0, 34"
+      "t": 1539,
+      "text": "f)\na2 = Ar"
     },
     {
-      "t": 1552,
-      "text": "], \"lemon\")"
+      "t": 1576,
+      "text": "row(wat"
     },
     {
-      "t": 1594,
-      "text": "\na1 ="
+      "t": 1623,
+      "text": "er, leaf)\na3 "
     },
     {
-      "t": 1615,
-      "text": " Arrow(a"
+      "t": 1669,
+      "text": "= Arrow(air, "
     },
     {
-      "t": 1655,
-      "text": "pp, api)\na2"
+      "t": 1716,
+      "text": "leaf)\na4 = A"
     },
     {
-      "t": 1684,
-      "text": " = Arrow(a"
+      "t": 1744,
+      "text": "rrow(l"
     },
     {
-      "t": 1725,
-      "text": "pi, auth)"
+      "t": 1771,
+      "text": "eaf, s"
     },
     {
-      "t": 1745,
-      "text": "\na3 = Arrow"
+      "t": 1791,
+      "text": "ugar)\na5 = "
     },
     {
-      "t": 1776,
-      "text": "(app, "
+      "t": 1817,
+      "text": "Arrow(leaf, "
     },
     {
-      "t": 1815,
-      "text": "cdn)\n"
+      "t": 1851,
+      "text": "oxygen)\nb1 ="
     },
     {
-      "t": 1850,
-      "text": "a4 ="
+      "t": 1878,
+      "text": " Badge(1, [15"
     },
     {
-      "t": 1876,
-      "text": " Arrow(c"
+      "t": 1905,
+      "text": "0, 70])\nb"
     },
     {
-      "t": 1900,
-      "text": "dn, pla"
+      "t": 1951,
+      "text": "2 = Bad"
     },
     {
-      "t": 1932,
-      "text": "yer)\nb1 = "
-    },
-    {
-      "t": 1967,
-      "text": "Badge"
-    },
-    {
-      "t": 1992,
-      "text": "(1, [125, 7"
-    },
-    {
-      "t": 2024,
-      "text": "0])\nb2 = Bad"
-    },
-    {
-      "t": 2052,
+      "t": 1985,
       "text": "ge(2, "
     },
     {
-      "t": 2085,
-      "text": "[280, 30])\nb"
+      "t": 2032,
+      "text": "[225, 80])\n"
     },
     {
-      "t": 2113,
-      "text": "3 = Badge("
+      "t": 2079,
+      "text": "b3 = B"
     },
     {
-      "t": 2144,
-      "text": "3, [125, 1"
+      "t": 2126,
+      "text": "adge(3,"
     },
     {
-      "t": 2171,
-      "text": "50])\nt"
+      "t": 2175,
+      "text": " [295, 60])"
     },
     {
-      "t": 2193,
-      "text": "ip = S"
+      "t": 2215,
+      "text": "\ntip = S"
     },
     {
-      "t": 2217,
+      "t": 2241,
       "text": "ketch(\""
     },
     {
-      "t": 2258,
-      "text": "video c"
+      "t": 2277,
+      "text": "chloro"
     },
     {
-      "t": 2278,
-      "text": "hunks strea"
+      "t": 2320,
+      "text": "phyll catche"
     },
     {
-      "t": 2316,
-      "text": "m from"
+      "t": 2361,
+      "text": "s the ligh"
     },
     {
-      "t": 2344,
-      "text": " the nea"
-    },
-    {
-      "t": 2364,
-      "text": "rest e"
-    },
-    {
-      "t": 2397,
-      "text": "dge\", [40, 2"
+      "t": 2381,
+      "text": "t\", [4"
     },
     {
       "t": 2428,
-      "text": "14], 15)"
+      "text": "0, 224]"
+    },
+    {
+      "t": 2468,
+      "text": ", 15)\n"
     }
   ]
 }
