@@ -1,11 +1,16 @@
 /**
  * Auto-framing: point a Figure's camera so the whole object fits nicely in view.
  *
- * Clicky's figures always look framed, whatever the model drew. We do that by measuring the
- * parts (a bounding box), wrapping the box in a sphere, and backing the camera away along its
- * current viewing direction until the sphere fits the narrower of the two fields of view, with a
- * margin. A sphere is used rather than the box itself so the framing doesn't "breathe" as the
- * object spins: a sphere looks the same from every side.
+ * Clicky's figures always look framed, whatever the model drew, and the object fills its
+ * viewport. We measure the parts (a bounding box) and then, looking along the camera's current
+ * direction, back the camera away until every corner of the box is inside both fields of view
+ * with a small margin. Fitting the corners (rather than a sphere around the box) is what lets a
+ * long, flat object such as a board or a tool fill a wide viewport instead of sitting small in
+ * the middle of it.
+ *
+ * A spinning Figure turns its parts about the root's y axis, so its box changes shape as it
+ * turns. There we fit the cylinder the box sweeps instead, which looks the same at every angle,
+ * so the framing doesn't "breathe" as the object spins.
  *
  * As parts stream in the box grows; the Figure eases the camera from its old spot to the new one
  * (see Figure.ts) instead of jumping.
@@ -14,6 +19,12 @@ import * as THREE from "three";
 
 /** The direction the camera looks from when it has none yet: a pleasant three-quarter view. */
 const DEFAULT_DIRECTION = new THREE.Vector3(0.55, 0.42, 1).normalize();
+
+/** Extra choices for fitCamera. */
+export interface FitOptions {
+  /** The parts spin about the y axis: fit the cylinder they sweep, not today's box. */
+  spinning?: boolean;
+}
 
 /**
  * Where to put `camera` so `box` fits at `aspect` (width / height). The camera keeps its current
@@ -26,24 +37,60 @@ export function fitCamera(
   aspect: number,
   margin = 1.25,
   lookFrom?: THREE.Vector3,
+  options: FitOptions = {},
 ): { position: THREE.Vector3; target: THREE.Vector3 } {
-  const sphere = box.getBoundingSphere(new THREE.Sphere());
-  const target = sphere.center.clone();
-  const radius = Math.max(sphere.radius, 1e-3);
+  const fitBox = options.spinning ? sweptBox(box) : box;
+  const target = fitBox.getCenter(new THREE.Vector3());
 
-  // Vertical field of view in radians, and the horizontal one it implies at this aspect.
+  // Vertical field of view, and the horizontal one it implies at this aspect (as tangents).
   const vFov = THREE.MathUtils.degToRad(camera.fov);
   const safeAspect = Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
-  const hFov = 2 * Math.atan(Math.tan(vFov / 2) * safeAspect);
-  const fov = Math.min(vFov, hFov);
-  // A sphere of radius r fits a cone of half-angle a at distance r / sin(a).
-  const distance = (radius * margin) / Math.sin(fov / 2);
+  const tanV = Math.tan(vFov / 2);
+  const tanH = tanV * safeAspect;
 
   const direction = lookFrom ? camera.position.clone().sub(lookFrom) : DEFAULT_DIRECTION.clone();
   if (direction.lengthSq() < 1e-12) direction.copy(DEFAULT_DIRECTION);
   direction.normalize();
 
+  // The camera's own axes when it looks at the target from `direction`.
+  const back = direction; // points from the target toward the camera
+  const worldUp =
+    Math.abs(back.y) > 0.999 ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0);
+  const right = new THREE.Vector3().crossVectors(worldUp, back).normalize();
+  const up = new THREE.Vector3().crossVectors(back, right).normalize();
+
+  // A corner at (x, y) across and z toward the camera, seen from distance d, sits at depth d - z;
+  // it is in view when |x| <= (d - z) * tan(h/2) / margin. Solve each corner for the least d.
+  let distance = 0;
+  const rel = new THREE.Vector3();
+  for (const c of corners(fitBox)) {
+    rel.subVectors(c, target);
+    const x = Math.abs(rel.dot(right));
+    const y = Math.abs(rel.dot(up));
+    const z = rel.dot(back);
+    distance = Math.max(distance, z + (x * margin) / tanH, z + (y * margin) / tanV);
+  }
+  // Never closer than just outside the box itself (a flat box seen edge-on, or a tiny one).
+  const radius = Math.max(fitBox.getSize(rel).length() / 2, 1e-3);
+  distance = Math.max(distance, radius * 1.05);
+
   return { position: target.clone().addScaledVector(direction, distance), target };
+}
+
+/** The box around the cylinder `box` sweeps when it turns about the y axis through the origin. */
+function sweptBox(box: THREE.Box3): THREE.Box3 {
+  let r = 0;
+  for (const x of [box.min.x, box.max.x])
+    for (const z of [box.min.z, box.max.z]) r = Math.max(r, Math.hypot(x, z));
+  return new THREE.Box3(new THREE.Vector3(-r, box.min.y, -r), new THREE.Vector3(r, box.max.y, r));
+}
+
+function corners(box: THREE.Box3): THREE.Vector3[] {
+  const out: THREE.Vector3[] = [];
+  for (const x of [box.min.x, box.max.x])
+    for (const y of [box.min.y, box.max.y])
+      for (const z of [box.min.z, box.max.z]) out.push(new THREE.Vector3(x, y, z));
+  return out;
 }
 
 /**

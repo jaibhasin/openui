@@ -101,6 +101,8 @@ interface FigureInstance {
   disposed: boolean;
   /** Store the latest measured bounds (reframe). */
   setBounds(box: THREE.Box3): void;
+  /** How many callout Labels float over this Figure (they need room beside the object). */
+  labelCount(): number;
   /** Apply a viewport size: camera aspect and the CSS2D layer. */
   resize(width: number, height: number): void;
 }
@@ -183,8 +185,15 @@ const figure: ThreeComponent<FigureProps, FigureInstance> = {
       element: viewport,
       outline: { enabled: true, material: outlineMaterial },
       css2d: {
-        add: (obj) => void floating.add(obj),
-        remove: (obj) => void floating.delete(obj),
+        // A callout changes how much side room the framing keeps, so reframe when one comes or goes.
+        add: (obj) => {
+          floating.add(obj);
+          handle.boundsChanged();
+        },
+        remove: (obj) => {
+          floating.delete(obj);
+          handle.boundsChanged();
+        },
         objectFor: (el) => [...floating].find((obj) => obj.element === el),
       },
       boundsChanged() {
@@ -230,6 +239,8 @@ const figure: ThreeComponent<FigureProps, FigureInstance> = {
       spin: 0,
     });
     inst.setBounds = (b) => void (bounds = b);
+    inst.labelCount = () =>
+      [...floating].filter((obj) => obj.element.classList.contains("oui3-label")).length;
 
     const resize = (width: number, height: number) => {
       // A hidden tab or collapsed panel reports 0: keep the last good aspect (never NaN).
@@ -327,6 +338,7 @@ const figure: ThreeComponent<FigureProps, FigureInstance> = {
     const spin = Number.isFinite(options.spin) ? clamp(options.spin!, -20, 20) : 0;
     if (spin !== inst.spin) {
       inst.spin = spin;
+      inst.handle.boundsChanged(); // a spinning object is framed by the cylinder it sweeps
       inst.stopSpin();
       inst.stopSpin = () => {};
       if (spin !== 0 && !prefersReducedMotion()) {
@@ -369,7 +381,15 @@ function reframe(inst: FigureInstance, ctx: RenderContext): void {
   if (inst.userMoved) return;
 
   const camera = handle.camera;
-  const { position, target } = fitCamera(camera, box, camera.aspect, 1.25, inst.controls.target);
+  // Callout tags sit beside the object, outside it: when there are any, fit the object into the
+  // middle of the viewport and keep a strip on each side for them.
+  const { width, height } = handle.size();
+  const hasLabels = inst.labelCount() > 0;
+  const room = hasLabels && width > 0 ? Math.min(LABEL_ROOM_PX, width * 0.22) : 0;
+  const aspect = width > 0 && height > 0 ? (width - 2 * room) / height : camera.aspect;
+  const { position, target } = fitCamera(camera, box, aspect, FRAME_MARGIN, inst.controls.target, {
+    spinning: inst.spin !== 0,
+  });
   // Far plane follows the object's size, so huge and tiny objects both render.
   camera.near = Math.max(radius / 1000, 1e-4);
   camera.far = Math.max(radius * 100, 10);
@@ -396,6 +416,11 @@ function reframe(inst: FigureInstance, ctx: RenderContext): void {
     },
   });
 }
+
+/** How much room the object leaves around itself (1.12 = 12%). */
+const FRAME_MARGIN = 1.12;
+/** The strip kept on each side for callout tags, at most (also capped at 22% of the width). */
+const LABEL_ROOM_PX = 150;
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));

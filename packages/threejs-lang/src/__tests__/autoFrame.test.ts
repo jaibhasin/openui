@@ -51,6 +51,49 @@ describe("fitCamera", () => {
   });
 });
 
+describe("fitCamera fills the view", () => {
+  function extent(box: THREE.Box3, aspect: number, spinning = false, turn = 0) {
+    const camera = new THREE.PerspectiveCamera(35, aspect, 0.01, 100);
+    const { position, target } = fitCamera(camera, box, aspect, 1.12, undefined, { spinning });
+    camera.position.copy(position);
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+    camera.updateProjectionMatrix();
+    const m = new THREE.Matrix4().makeRotationY(turn);
+    let x = 0;
+    let y = 0;
+    for (const c of corners(box)) {
+      const p = c.applyMatrix4(m).project(camera);
+      x = Math.max(x, Math.abs(p.x));
+      y = Math.max(y, Math.abs(p.y));
+    }
+    return { x, y };
+  }
+
+  it("lets a long, flat object fill a wide viewport", () => {
+    const board = new THREE.Box3(
+      new THREE.Vector3(-1.2, -0.05, -0.4),
+      new THREE.Vector3(1.2, 0.05, 0.4),
+    );
+    const { x, y } = extent(board, 2.2);
+    // One axis is the tight one, and the object reaches near the margin on it.
+    expect(Math.max(x, y)).toBeGreaterThan(0.8);
+    expect(Math.max(x, y)).toBeLessThanOrEqual(1);
+  });
+
+  it("keeps a spinning object in view at every angle", () => {
+    const rod = new THREE.Box3(
+      new THREE.Vector3(-1.5, -0.1, -0.1),
+      new THREE.Vector3(1.5, 0.1, 0.1),
+    );
+    for (const turn of [0, 0.4, 0.8, 1.2, Math.PI / 2, 2.4]) {
+      const { x, y } = extent(rod, 1.6, true, turn);
+      expect(x).toBeLessThanOrEqual(1);
+      expect(y).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
 describe("measureParts", () => {
   it("measures as if entering parts were at full scale, ignoring the root's spin", () => {
     const root = new THREE.Group();
