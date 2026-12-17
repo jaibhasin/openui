@@ -5,639 +5,647 @@
   "chunks": [
     {
       "t": 0,
-      "text": "root ="
+      "text": "root = Stac"
     },
     {
-      "t": 47,
-      "text": " Stack(["
+      "t": 34,
+      "text": "k([title, f"
     },
     {
-      "t": 73,
-      "text": "title, fig, "
+      "t": 69,
+      "text": "ig, row])\nt"
     },
     {
-      "t": 108,
-      "text": "row])\nti"
+      "t": 103,
+      "text": "itle = Text"
     },
     {
-      "t": 150,
-      "text": "tle = Text(\""
+      "t": 138,
+      "text": "(\"Turned, e"
     },
     {
-      "t": 186,
-      "text": "Turned, extr"
+      "t": 172,
+      "text": "xtruded and"
     },
     {
-      "t": 225,
-      "text": "uded and repe"
+      "t": 206,
+      "text": " repeated p"
     },
     {
-      "t": 252,
-      "text": "ated part"
+      "t": 241,
+      "text": "arts\", \"hea"
     },
     {
-      "t": 293,
-      "text": "s\", \"heading"
+      "t": 275,
+      "text": "ding\")\nfig "
     },
     {
-      "t": 314,
-      "text": "\")\nfig = Fig"
+      "t": 309,
+      "text": "= Figure(\"L"
     },
     {
-      "t": 348,
-      "text": "ure(\"Lamp and "
+      "t": 344,
+      "text": "amp and fan"
     },
     {
-      "t": 392,
-      "text": "fan\", ["
+      "t": 378,
+      "text": "\", [lamp, f"
     },
     {
-      "t": 427,
-      "text": "lamp, fan, flo"
+      "t": 413,
+      "text": "an, flow, a"
     },
     {
-      "t": 467,
-      "text": "w, arrow, l"
+      "t": 447,
+      "text": "rrow, lLamp"
     },
     {
-      "t": 504,
-      "text": "Lamp, lBlades,"
+      "t": 481,
+      "text": ", lBlades, "
     },
     {
-      "t": 551,
-      "text": " lRing, n"
+      "t": 516,
+      "text": "lRing, note"
     },
     {
-      "t": 581,
-      "text": "ote], {height"
+      "t": 550,
+      "text": "], {height:"
     },
     {
-      "t": 610,
-      "text": ": 340, "
+      "t": 584,
+      "text": " 340, tilt:"
     },
     {
-      "t": 638,
-      "text": "tilt: 20}"
+      "t": 619,
+      "text": " 20})\nlamp "
     },
     {
-      "t": 666,
-      "text": ")\nlamp = Group"
+      "t": 653,
+      "text": "= Group([ba"
     },
     {
-      "t": 702,
-      "text": "([base, stem"
+      "t": 688,
+      "text": "se, stem, s"
     },
     {
-      "t": 748,
-      "text": ", shad"
+      "t": 722,
+      "text": "hade], [-0."
     },
     {
-      "t": 776,
-      "text": "e], [-0.9, "
+      "t": 756,
+      "text": "9, 0, 0])\nb"
     },
     {
-      "t": 811,
-      "text": "0, 0])\nba"
+      "t": 791,
+      "text": "ase = Lathe"
     },
     {
-      "t": 836,
-      "text": "se = Lathe([[0"
+      "t": 825,
+      "text": "([[0, 0], ["
     },
     {
-      "t": 857,
-      "text": ", 0], [0."
+      "t": 860,
+      "text": "0.32, 0], ["
     },
     {
-      "t": 887,
-      "text": "32, 0], [0."
+      "t": 894,
+      "text": "0.32, 0.04]"
     },
     {
-      "t": 934,
-      "text": "32, 0.04],"
+      "t": 928,
+      "text": ", [0.08, 0."
     },
     {
-      "t": 958,
-      "text": " [0.08, 0"
+      "t": 963,
+      "text": "09], [0, 0."
     },
     {
-      "t": 986,
-      "text": ".09], [0,"
+      "t": 997,
+      "text": "09]], [0, 0"
     },
     {
-      "t": 1018,
-      "text": " 0.09]],"
+      "t": 1031,
+      "text": ", 0], \"blac"
     },
     {
-      "t": 1053,
-      "text": " [0, 0, 0],"
+      "t": 1066,
+      "text": "k\")\nstem = "
     },
     {
-      "t": 1079,
-      "text": " \"black\")\nstem"
+      "t": 1100,
+      "text": "Tube([[0, 0"
     },
     {
-      "t": 1112,
-      "text": " = Tube([[0, "
+      "t": 1135,
+      "text": ".08, 0], [0"
     },
     {
-      "t": 1151,
-      "text": "0.08, 0], ["
+      "t": 1169,
+      "text": ", 0.6, 0], "
     },
     {
-      "t": 1186,
-      "text": "0, 0.6, 0]"
+      "t": 1203,
+      "text": "[0.15, 0.85"
     },
     {
-      "t": 1226,
-      "text": ", [0.15, 0.85,"
+      "t": 1238,
+      "text": ", 0], [0.3,"
     },
     {
-      "t": 1257,
-      "text": " 0], [0.3, 0"
+      "t": 1272,
+      "text": " 0.9, 0]], "
     },
     {
-      "t": 1284,
-      "text": ".9, 0]], 0."
+      "t": 1306,
+      "text": "0.02, [0, 0"
     },
     {
-      "t": 1314,
-      "text": "02, [0, "
+      "t": 1341,
+      "text": ", 0], \"chro"
     },
     {
-      "t": 1345,
-      "text": "0, 0], \"chrom"
+      "t": 1375,
+      "text": "me\")\nshade "
     },
     {
-      "t": 1391,
-      "text": "e\")\nsh"
+      "t": 1410,
+      "text": "= Lathe([[0"
     },
     {
-      "t": 1435,
-      "text": "ade = "
+      "t": 1444,
+      "text": ".04, 0.12],"
     },
     {
-      "t": 1467,
-      "text": "Lathe(["
+      "t": 1478,
+      "text": " [0.12, 0.0"
     },
     {
-      "t": 1489,
-      "text": "[0.04, 0.12], "
+      "t": 1513,
+      "text": "8], [0.24, "
     },
     {
-      "t": 1515,
-      "text": "[0.12, 0.08"
+      "t": 1547,
+      "text": "-0.12], [0."
     },
     {
-      "t": 1539,
-      "text": "], [0.24, "
+      "t": 1582,
+      "text": "25, -0.14]]"
     },
     {
-      "t": 1576,
-      "text": "-0.12],"
+      "t": 1616,
+      "text": ", [0.32, 0."
     },
     {
-      "t": 1623,
-      "text": " [0.25, -0.14"
+      "t": 1650,
+      "text": "8, 0], \"pai"
     },
     {
-      "t": 1669,
-      "text": "]], [0.32, 0."
+      "t": 1685,
+      "text": "nt:#E0B04F\""
     },
     {
-      "t": 1716,
-      "text": "8, 0], \"pain"
+      "t": 1719,
+      "text": ")\nfan = Gro"
     },
     {
-      "t": 1744,
-      "text": "t:#E0B"
+      "t": 1753,
+      "text": "up([hub, bl"
     },
     {
-      "t": 1771,
-      "text": "04F\")\n"
+      "t": 1788,
+      "text": "ades, ring,"
     },
     {
-      "t": 1791,
-      "text": "fan = Group"
+      "t": 1822,
+      "text": " neck, foot"
     },
     {
-      "t": 1817,
-      "text": "([hub, blade"
+      "t": 1857,
+      "text": "], [0.7, 0."
     },
     {
-      "t": 1851,
-      "text": "s, ring], [0"
+      "t": 1891,
+      "text": "55, 0])\nhub"
     },
     {
-      "t": 1878,
-      "text": ".7, 0.55, 0])"
+      "t": 1925,
+      "text": " = Sphere(0"
     },
     {
-      "t": 1905,
-      "text": "\nhub = Sp"
+      "t": 1960,
+      "text": ".07, [0, 0,"
     },
     {
-      "t": 1951,
-      "text": "here(0."
+      "t": 1994,
+      "text": " 0.02], \"ch"
     },
     {
-      "t": 1985,
-      "text": "07, [0"
+      "t": 2028,
+      "text": "rome\")\nblad"
     },
     {
-      "t": 2032,
-      "text": ", 0, 0.02],"
+      "t": 2063,
+      "text": "es = Repeat"
     },
     {
-      "t": 2079,
-      "text": " \"chro"
+      "t": 2097,
+      "text": "(blade, 5, "
     },
     {
-      "t": 2126,
-      "text": "me\")\nbl"
+      "t": 2132,
+      "text": "{ring: {rad"
     },
     {
-      "t": 2175,
-      "text": "ades = Repe"
+      "t": 2166,
+      "text": "ius: 0.17, "
     },
     {
-      "t": 2215,
-      "text": "at(blade"
+      "t": 2200,
+      "text": "axis: \"z\"}}"
     },
     {
-      "t": 2241,
-      "text": ", 5, {r"
+      "t": 2235,
+      "text": ", [0, 0, 0]"
     },
     {
-      "t": 2277,
-      "text": "ing: {"
+      "t": 2269,
+      "text": ", {spin: 1."
     },
     {
-      "t": 2320,
-      "text": "radius: 0.17"
+      "t": 2304,
+      "text": "5, spinAxis"
     },
     {
-      "t": 2361,
-      "text": ", axis: \"z"
+      "t": 2338,
+      "text": ": \"z\"})\nbla"
     },
     {
-      "t": 2381,
-      "text": "\"}}, ["
+      "t": 2372,
+      "text": "de = Extrud"
     },
     {
-      "t": 2428,
-      "text": "0, 0, 0"
+      "t": 2407,
+      "text": "e([[-0.12, "
     },
     {
-      "t": 2468,
-      "text": "], {spin: 1.5,"
+      "t": 2441,
+      "text": "-0.04], [0."
     },
     {
-      "t": 2489,
-      "text": " spinAxis: \"z"
+      "t": 2475,
+      "text": "14, -0.07],"
     },
     {
-      "t": 2534,
-      "text": "\"})\nblade = Ex"
+      "t": 2510,
+      "text": " [0.16, 0.0"
     },
     {
-      "t": 2582,
-      "text": "trude([[-0.1"
+      "t": 2544,
+      "text": "6], [-0.12,"
     },
     {
-      "t": 2614,
-      "text": "2, -0.04"
+      "t": 2579,
+      "text": " 0.04]], 0."
     },
     {
-      "t": 2655,
-      "text": "], [0.14, -0."
+      "t": 2613,
+      "text": "01, [0, 0, "
     },
     {
-      "t": 2686,
-      "text": "07], [0."
+      "t": 2647,
+      "text": "0], \"paint:"
     },
     {
-      "t": 2718,
-      "text": "16, 0.06], [-"
+      "t": 2682,
+      "text": "#5E8DB5\")\nr"
     },
     {
-      "t": 2754,
-      "text": "0.12, 0.0"
+      "t": 2716,
+      "text": "ing = Torus"
     },
     {
-      "t": 2792,
-      "text": "4]], 0.01, ["
-    },
-    {
-      "t": 2822,
-      "text": "0, 0, 0], \"p"
-    },
-    {
-      "t": 2854,
-      "text": "lastic\""
-    },
-    {
-      "t": 2883,
-      "text": ")\nring = Torus"
-    },
-    {
-      "t": 2932,
+      "t": 2750,
       "text": "(0.4, 0.02,"
     },
     {
-      "t": 2978,
-      "text": " [0, 0, 0], \"s"
+      "t": 2785,
+      "text": " [0, 0, 0],"
     },
     {
-      "t": 3003,
-      "text": "teel\", {rot"
+      "t": 2819,
+      "text": " \"steel\", {"
     },
     {
-      "t": 3027,
-      "text": "ate: [90, "
+      "t": 2854,
+      "text": "rotate: [90"
     },
     {
-      "t": 3063,
-      "text": "0, 0]})\nflow"
+      "t": 2888,
+      "text": ", 0, 0]})\nn"
     },
     {
-      "t": 3111,
-      "text": " = Flow([["
+      "t": 2922,
+      "text": "eck = Cyl(0"
     },
     {
-      "t": 3136,
-      "text": "0.7, 0.55,"
+      "t": 2957,
+      "text": ".025, 0.5, "
     },
     {
-      "t": 3160,
-      "text": " 0.1], [0.7"
+      "t": 2991,
+      "text": "[0, -0.3, -"
     },
     {
-      "t": 3195,
-      "text": ", 0.58, 0.5"
+      "t": 3026,
+      "text": "0.04], \"chr"
     },
     {
-      "t": 3230,
-      "text": "], [0.7, 0.6"
+      "t": 3060,
+      "text": "ome\")\nfoot "
     },
     {
-      "t": 3260,
-      "text": "2, 0.9]], \"#"
+      "t": 3094,
+      "text": "= Cyl(0.22,"
     },
     {
-      "t": 3280,
-      "text": "7FB7E6\")"
+      "t": 3129,
+      "text": " 0.04, [0, "
     },
     {
-      "t": 3316,
-      "text": "\narrow "
+      "t": 3163,
+      "text": "-0.53, -0.0"
     },
     {
-      "t": 3357,
-      "text": "= Arrow3"
+      "t": 3197,
+      "text": "4], \"black\""
     },
     {
-      "t": 3384,
-      "text": "D([[-0.2, 1"
+      "t": 3232,
+      "text": ", {bevel: 0"
     },
     {
-      "t": 3416,
-      "text": ".2, 0]"
+      "t": 3266,
+      "text": ".015})\nflow"
     },
     {
-      "t": 3459,
-      "text": ", [0.2, 1.3, "
+      "t": 3301,
+      "text": " = Flow([[0"
     },
     {
-      "t": 3506,
-      "text": "0], [0.4, 1.05"
+      "t": 3335,
+      "text": ".7, 0.55, 0"
     },
     {
-      "t": 3546,
-      "text": ", 0]])\nlLamp ="
+      "t": 3369,
+      "text": ".1], [0.7, "
     },
     {
-      "t": 3566,
-      "text": " Label(shade"
+      "t": 3404,
+      "text": "0.58, 0.5],"
     },
     {
-      "t": 3604,
-      "text": ", \"lathe-tur"
+      "t": 3438,
+      "text": " [0.7, 0.62"
     },
     {
-      "t": 3650,
-      "text": "ned sh"
+      "t": 3473,
+      "text": ", 0.9]], \"#"
     },
     {
-      "t": 3674,
-      "text": "ade\")\n"
+      "t": 3507,
+      "text": "7FB7E6\")\nar"
     },
     {
-      "t": 3697,
-      "text": "lBlade"
+      "t": 3541,
+      "text": "row = Arrow"
     },
     {
-      "t": 3717,
-      "text": "s = Label(b"
+      "t": 3576,
+      "text": "3D([[-0.2, "
     },
     {
-      "t": 3765,
-      "text": "lades, "
+      "t": 3610,
+      "text": "1.2, 0], [0"
     },
     {
-      "t": 3789,
-      "text": "\"5 extr"
+      "t": 3644,
+      "text": ".2, 1.3, 0]"
     },
     {
-      "t": 3829,
-      "text": "uded bla"
+      "t": 3679,
+      "text": ", [0.4, 1.0"
     },
     {
-      "t": 3862,
-      "text": "des (Repeat)\")"
+      "t": 3713,
+      "text": "5, 0]])\nlLa"
     },
     {
-      "t": 3894,
-      "text": "\nlRing = Lab"
+      "t": 3748,
+      "text": "mp = Label("
     },
     {
-      "t": 3937,
-      "text": "el(ring, "
+      "t": 3782,
+      "text": "shade, \"lat"
     },
     {
-      "t": 3969,
-      "text": "\"torus"
+      "t": 3816,
+      "text": "he-turned s"
     },
     {
-      "t": 3995,
-      "text": " guard\")\nnote"
+      "t": 3851,
+      "text": "hade\")\nlBla"
     },
     {
-      "t": 4044,
-      "text": " = Note"
+      "t": 3885,
+      "text": "des = Label"
+    },
+    {
+      "t": 3919,
+      "text": "(blades, \"5"
+    },
+    {
+      "t": 3954,
+      "text": " extruded b"
+    },
+    {
+      "t": 3988,
+      "text": "lades (Repe"
+    },
+    {
+      "t": 4023,
+      "text": "at)\")\nlRing"
+    },
+    {
+      "t": 4057,
+      "text": " = Label(ri"
     },
     {
       "t": 4091,
-      "text": "(\"air flow"
+      "text": "ng, \"torus "
     },
     {
-      "t": 4114,
-      "text": "s out t"
+      "t": 4126,
+      "text": "guard\")\nnot"
     },
     {
-      "t": 4152,
-      "text": "he fron"
+      "t": 4160,
+      "text": "e = Note(\"a"
     },
     {
-      "t": 4174,
-      "text": "t\", [0.7"
+      "t": 4195,
+      "text": "ir flows ou"
     },
     {
-      "t": 4213,
-      "text": ", 1.1, 0.3]"
+      "t": 4229,
+      "text": "t the front"
     },
     {
-      "t": 4247,
-      "text": ", \"sky\")\nrow ="
-    },
-    {
-      "t": 4269,
-      "text": " Stack([p"
+      "t": 4263,
+      "text": "\", [1.45, 0"
     },
     {
       "t": 4298,
-      "text": "hotoCa"
+      "text": ".3, 0.4], \""
     },
     {
-      "t": 4318,
-      "text": "rd, tabs]"
+      "t": 4332,
+      "text": "sky\")\nrow ="
     },
     {
-      "t": 4340,
-      "text": ", \"row\")"
+      "t": 4366,
+      "text": " Stack([pho"
     },
     {
-      "t": 4387,
-      "text": "\nphotoCard ="
+      "t": 4401,
+      "text": "toCard, tab"
     },
     {
-      "t": 4429,
-      "text": " Card(\"Ph"
+      "t": 4435,
+      "text": "s], \"row\")\n"
     },
     {
-      "t": 4474,
-      "text": "oto\", [photo])"
+      "t": 4470,
+      "text": "photoCard ="
     },
     {
-      "t": 4518,
-      "text": "\nphoto = Ph"
+      "t": 4504,
+      "text": " Card(\"Phot"
     },
     {
-      "t": 4555,
-      "text": "oto(\"desk"
+      "t": 4538,
+      "text": "o\", [photo]"
     },
     {
-      "t": 4587,
-      "text": " fan\", \"A "
+      "t": 4573,
+      "text": ")\nphoto = P"
     },
     {
-      "t": 4621,
-      "text": "real desk f"
+      "t": 4607,
+      "text": "hoto(\"desk "
     },
     {
-      "t": 4662,
-      "text": "an\", -2)\nta"
+      "t": 4641,
+      "text": "fan\", \"A re"
     },
     {
-      "t": 4700,
-      "text": "bs = Tabs([{"
+      "t": 4676,
+      "text": "al desk fan"
     },
     {
-      "t": 4746,
-      "text": "value: \"specs"
+      "t": 4710,
+      "text": "\", -2)\ntabs"
     },
     {
-      "t": 4795,
-      "text": "\", label:"
+      "t": 4745,
+      "text": " = Tabs([{v"
     },
     {
-      "t": 4829,
-      "text": " \"Specs\", chil"
+      "t": 4779,
+      "text": "alue: \"spec"
     },
     {
-      "t": 4878,
-      "text": "dren: [m1"
+      "t": 4813,
+      "text": "s\", label: "
     },
     {
-      "t": 4900,
-      "text": ", m2]}, {"
+      "t": 4848,
+      "text": "\"Specs\", ch"
     },
     {
-      "t": 4946,
-      "text": "value: \"note"
+      "t": 4882,
+      "text": "ildren: [m1"
     },
     {
-      "t": 4988,
-      "text": "s\", label: \"No"
+      "t": 4917,
+      "text": ", m2]}, {va"
     },
     {
-      "t": 5031,
-      "text": "tes\", c"
+      "t": 4951,
+      "text": "lue: \"notes"
     },
     {
-      "t": 5058,
-      "text": "hildren: [t1]"
+      "t": 4985,
+      "text": "\", label: \""
     },
     {
-      "t": 5081,
-      "text": "}], $tab)\nm1 ="
+      "t": 5020,
+      "text": "Notes\", chi"
     },
     {
-      "t": 5125,
-      "text": " Metric(\"Bl"
+      "t": 5054,
+      "text": "ldren: [t1]"
     },
     {
-      "t": 5166,
-      "text": "ades\", 5)\n"
+      "t": 5088,
+      "text": "}], $tab)\nm"
     },
     {
-      "t": 5199,
-      "text": "m2 = Metric(\""
+      "t": 5123,
+      "text": "1 = Metric("
     },
     {
-      "t": 5235,
-      "text": "Speed (rpm)\","
+      "t": 5157,
+      "text": "\"Blades\", 5"
     },
     {
-      "t": 5263,
-      "text": " 1200)\nt1 = "
+      "t": 5192,
+      "text": ")\nm2 = Metr"
     },
     {
-      "t": 5296,
-      "text": "Text(\"The"
+      "t": 5226,
+      "text": "ic(\"Speed ("
     },
     {
-      "t": 5321,
-      "text": " blades spi"
+      "t": 5260,
+      "text": "rpm)\", 1200"
     },
     {
-      "t": 5347,
-      "text": "n on the fan's"
+      "t": 5295,
+      "text": ")\nt1 = Text"
     },
     {
-      "t": 5391,
-      "text": " z axis.\""
+      "t": 5329,
+      "text": "(\"The blade"
     },
     {
-      "t": 5431,
-      "text": ", \"body\")\n$ta"
+      "t": 5363,
+      "text": "s spin on t"
     },
     {
-      "t": 5454,
-      "text": "b = \"spe"
+      "t": 5398,
+      "text": "he fan's z "
+    },
+    {
+      "t": 5432,
+      "text": "axis.\", \"bo"
+    },
+    {
+      "t": 5467,
+      "text": "dy\")\n$tab ="
     },
     {
       "t": 5501,
-      "text": "cs\"\n"
+      "text": " \"specs\"\n"
     }
   ]
 }
