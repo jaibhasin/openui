@@ -75,4 +75,17 @@ describe("shapes", () => {
     expect((mesh.material as THREE.Material).side).toBe(THREE.DoubleSide);
     expect(mesh.children.filter((c) => c.userData.oui3Outline)).toHaveLength(0);
   });
+
+  it("supports solid cutaway Sphere/Lathe shells and horizontal Extrude plates with mirror", () => {
+    h = mount(lib);
+    h.update(
+      'root = Figure("t", [crust, shell, wing])\ncrust = Sphere(0.8, [0,0,0], "paint:#4A8FE7", { inner: 0.55, arc: 260 })\nshell = Lathe([[0.3, -0.5], [0.45, 0], [0.35, 0.5]], [2,0,0], "alu", { thick: 0.04, arc: 220, axis: "x" })\nwing = Extrude([[0, 0.2], [0.8, 0.2], [0.5, 1.3], [0.1, 1.3]], 0.05, [0, 0, 0], "paint:#7FB7E6", { axis: "y", bevel: 0.01, mirror: "z" })',
+    );
+    // crust (1) + shell (1) + wing with mirror:"z" (2) = 4 solid meshes.
+    const meshes = h.meshes();
+    expect(meshes).toHaveLength(4);
+    for (const m of meshes) {
+      expect(m.geometry.getAttribute("position").count).toBeGreaterThan(20);
+    }
+  });
 });

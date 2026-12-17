@@ -30,6 +30,7 @@ import type { FigureHandle } from "../Figure";
 import { parseMaterial } from "../materials";
 import { applyPulse } from "../motion/effects";
 import { attachOutline } from "../outline";
+import { mirrorGeometry } from "./revolve";
 
 // ─── Schemas (for the prompt; values are re-checked leniently at runtime) ───
 
@@ -41,14 +42,23 @@ export const vec2Schema = z.tuple([z.number(), z.number()]);
 tagSchemaId(vec3Schema, "Vec3");
 tagSchemaId(vec2Schema, "Vec2");
 
+const mirrorAxisSchema = z.enum(["x", "y", "z"]);
+export const cutAxisSchema = z.enum(["x", "-x", "y", "-y", "z", "-z"]);
+
 /** The options every part accepts. */
 export const partOptionsSchema = z.object({
   /** Rotation in degrees about x, y, z. */
   rotate: vec3Schema.optional(),
   /** Uniform scale, or per-axis. */
   scale: z.union([z.number(), vec3Schema]).optional(),
-  /** Rounded edges radius (Box, Extrude). */
+  /** Rounded edges radius (Box, Cyl, Extrude, Gear). */
   bevel: z.number().optional(),
+  /** Reflect across parent plane(s) ("x", "y", "z" or ["x", "z"]) to add symmetric twin(s). */
+  mirror: z.union([mirrorAxisSchema, z.array(mirrorAxisSchema)]).optional(),
+  /** Slice away one half ("z" removes the front +z half; cutAt shifts the cut plane). */
+  cut: cutAxisSchema.optional(),
+  /** Coordinate along the cut axis where the cut plane sits (default 0). */
+  cutAt: z.number().optional(),
   /** The part's name, sent with its onClick action. */
   name: z.string().optional(),
   hidden: z.boolean().optional(),
@@ -169,11 +179,25 @@ export function warnInvalid(ctx: RenderContext, component: string, what: string)
 
 // ─── The part instance ───
 
+/** One mirrored twin created by `options.mirror`. */
+export interface MirrorTwin {
+  signs: [number, number, number];
+  mesh: THREE.Mesh;
+  geometryKey: string;
+  hull: THREE.Mesh | null;
+}
+
 export interface PartInstance {
   /** Positioned, rotated, scaled from the program; what the reconciler places. */
   root: THREE.Group;
   /** The shape (absent for Group-like parts). */
   mesh: THREE.Mesh | null;
+  /** Symmetric copies reflected across parent axes (`options.mirror`). */
+  mirrors: MirrorTwin[];
+  /** Active cutaway plane in Figure-root and world space (`options.cut`). */
+  cutLocalPlane: THREE.Plane | null;
+  cutWorldPlane: THREE.Plane | null;
+  cutStop: (() => void) | null;
   /** The outline hull under `mesh`, when outlines apply. */
   hull: THREE.Mesh | null;
   /** Feature-edge lines drawn on see-through parts (ghost shells), in place of the hull. */
@@ -209,6 +233,10 @@ export function createPart(component: string, mesh: THREE.Mesh | null): PartInst
   const part: PartInstance = {
     root,
     mesh,
+    mirrors: [],
+    cutLocalPlane: null,
+    cutWorldPlane: null,
+    cutStop: null,
     hull: null,
     edges: null,
     geometryKey: null,
@@ -304,7 +332,7 @@ export function applyPartCommon(
   if (!part.entering) root.scale.copy(target);
   root.visible = !options.hidden;
 
-  // Material: the shared preset, or a per-part clone for opacity and the enter fade.
+  // Material: the shared preset, or a per-part clone for opacity, cutaways and the enter fade.
   if (part.mesh) {
     if (props.mat !== prev.mat || !part.baseMaterial) {
       const spec = typeof props.mat === "string" ? props.mat : undefined;
@@ -318,6 +346,7 @@ export function applyPartCommon(
     const opacity = readNumber(options.opacity, 1, 0, 1);
     if (opacity.invalid) warnInvalid(ctx, component, "opacity");
     part.opacity = opacity.value;
+    syncCut(part, options.cut, options.cutAt, ctx);
     // A hidden Repeat template never pulses: its copies share its material.
     const wantPulse = !!options.pulse && !ctx.inTemplate;
     if (!wantPulse && part.pulseStop) {
@@ -334,6 +363,7 @@ export function applyPartCommon(
       );
     }
     syncOutline(part, ctx);
+    if (syncMirrors(part, options.mirror, target, ctx)) ctx.figure?.boundsChanged();
   }
 
   // Click: remembered on the part; the Figure's click manager reads it when clicked.
@@ -371,13 +401,15 @@ export function refreshMaterial(part: PartInstance): void {
   const base = part.baseMaterial;
   if (!mesh || !base) return;
   const alpha = part.opacity * part.fade;
-  const needsOwn = alpha < 1 || part.pulsing || !!part.root.userData.oui3NeedsOwnMaterial;
+  const hasCut = part.cutWorldPlane !== null;
+  const needsOwn = alpha < 1 || part.pulsing || hasCut || !!part.root.userData.oui3NeedsOwnMaterial;
   if (!needsOwn) {
     if (part.ownMaterial) {
       part.ownMaterial.dispose();
       part.ownMaterial = null;
     }
     mesh.material = base;
+    for (const twin of part.mirrors) twin.mesh.material = base;
     return;
   }
   if (!part.ownMaterial || part.ownMaterial.userData.oui3Source !== base) {
@@ -389,12 +421,15 @@ export function refreshMaterial(part: PartInstance): void {
     part.ownMaterial.customProgramCacheKey = base.customProgramCacheKey;
   }
   const own = part.ownMaterial;
-  if (part.root.userData.oui3DoubleSide) own.side = THREE.DoubleSide;
+  if (part.root.userData.oui3DoubleSide || hasCut) own.side = THREE.DoubleSide;
+  else own.side = base.side;
+  own.clippingPlanes = hasCut && part.cutWorldPlane ? [part.cutWorldPlane] : null;
   own.transparent = alpha < 1 || base.transparent;
   own.opacity = alpha * base.opacity;
   own.depthWrite = alpha >= 1 && base.depthWrite;
   own.needsUpdate = true;
   mesh.material = own;
+  for (const twin of part.mirrors) twin.mesh.material = own;
 }
 
 /** Add, keep or remove the ink hull to match the part's material and options. */
@@ -414,6 +449,7 @@ export function syncOutline(part: PartInstance, ctx: RenderContext): void {
     part.hull = attachOutline(mesh, key, ctx);
     if (part.hull) part.hull.visible = !part.entering;
   }
+  for (const twin of part.mirrors) syncTwinOutline(twin, want, part.entering, ctx);
 }
 
 /**
@@ -479,11 +515,172 @@ function edgesApply(part: PartInstance, figure: FigureHandle | null): boolean {
 function outlineApplies(part: PartInstance, figure: FigureHandle | null): boolean {
   if (part.root.userData.oui3NoOutline) return false;
   if (!figure || !figure.outline.enabled || part.options.outline === false) return false;
-  if (part.opacity < 1) return false;
+  if (part.opacity < 1 || part.cutWorldPlane !== null) return false;
   const kind = part.baseMaterial?.userData.oui3Kind;
   if (kind === "glow" || kind === "wire" || kind === "ghost") return false;
   if (part.baseMaterial?.userData.oui3Preset === "glass") return false;
   return true;
+}
+
+// ─── Cutaways (`options.cut`) and bilateral symmetry (`options.mirror`) ───
+
+function parseCutPlane(cut: PartOptions["cut"], cutAt: PartOptions["cutAt"]): THREE.Plane | null {
+  if (!cut) return null;
+  const at = typeof cutAt === "number" && Number.isFinite(cutAt) ? cutAt : 0;
+  const sign = cut.startsWith("-") ? -1 : 1;
+  const coord = cut.replace("-", "") as "x" | "y" | "z";
+  const normal = new THREE.Vector3();
+  normal[coord] = -sign;
+  return new THREE.Plane(normal, sign * at);
+}
+
+function syncCut(
+  part: PartInstance,
+  cut: PartOptions["cut"],
+  cutAt: PartOptions["cutAt"],
+  ctx: RenderContext,
+): void {
+  const localPlane = parseCutPlane(cut, cutAt);
+  if (!localPlane) {
+    part.cutStop?.();
+    part.cutStop = null;
+    part.cutLocalPlane = null;
+    part.cutWorldPlane = null;
+    return;
+  }
+  part.cutLocalPlane = localPlane;
+  if (!part.cutWorldPlane) part.cutWorldPlane = new THREE.Plane();
+  const updateWorldPlane = () => {
+    if (!part.cutLocalPlane || !part.cutWorldPlane) return;
+    if (ctx.figure) {
+      ctx.figure.root.updateWorldMatrix(true, false);
+      part.cutWorldPlane.copy(part.cutLocalPlane).applyMatrix4(ctx.figure.root.matrixWorld);
+    } else {
+      part.cutWorldPlane.copy(part.cutLocalPlane);
+    }
+  };
+  updateWorldPlane();
+  if (!part.cutStop && ctx.figure) {
+    part.cutStop = ctx.figure.onRender(updateWorldPlane);
+  }
+}
+
+function mirrorReflections(mirror: PartOptions["mirror"]): [number, number, number][] {
+  if (!mirror) return [];
+  const list = Array.isArray(mirror) ? mirror : [mirror];
+  const axes = [...new Set(list)];
+  const out: [number, number, number][] = [];
+  for (let mask = 1; mask < 1 << axes.length; mask++) {
+    const s: [number, number, number] = [1, 1, 1];
+    axes.forEach((axis, bit) => {
+      if (mask & (1 << bit)) s["xyz".indexOf(axis)] = -1;
+    });
+    out.push(s);
+  }
+  return out;
+}
+
+function syncTwinOutline(
+  twin: MirrorTwin,
+  want: boolean,
+  entering: boolean,
+  ctx: RenderContext,
+): void {
+  const hullKey = twin.hull?.userData.oui3GeometryKey as string | undefined;
+  if (twin.hull && (!want || hullKey !== twin.geometryKey)) {
+    twin.hull.removeFromParent();
+    if (hullKey) ctx.geometries.release(`outline:${hullKey}`);
+    twin.hull = null;
+  }
+  if (want && !twin.hull) {
+    twin.hull = attachOutline(twin.mesh, twin.geometryKey, ctx);
+    if (twin.hull) twin.hull.visible = !entering;
+  }
+}
+
+function disposeTwin(twin: MirrorTwin, ctx: RenderContext): void {
+  if (twin.hull) {
+    const hullKey = twin.hull.userData.oui3GeometryKey as string | undefined;
+    twin.hull.removeFromParent();
+    if (hullKey) ctx.geometries.release(`outline:${hullKey}`);
+    twin.hull = null;
+  }
+  twin.mesh.removeFromParent();
+  ctx.geometries.release(twin.geometryKey);
+}
+
+/**
+ * Create, update or remove symmetric twin meshes inside `part.root`.
+ *
+ * A reflection matrix `M = diag(sx, sy, sz)` has negative determinant, which would flip faces
+ * inside out if applied directly as a mesh scale. Instead we factor `M · (T_mesh · v)` as
+ * `(M · T_mesh · M) · (M · v)`: `M · v` is the rewound reflected geometry (`mirrorGeometry`), and
+ * `L_twin = T_root⁻¹ · M · T_mesh · M` has positive determinant, so normals, lighting and ink
+ * outlines behave identically to the primary mesh.
+ */
+function syncMirrors(
+  part: PartInstance,
+  mirror: PartOptions["mirror"],
+  targetScale: THREE.Vector3,
+  ctx: RenderContext,
+): boolean {
+  const reflections = part.mesh && part.geometryKey ? mirrorReflections(mirror) : [];
+  let changed = reflections.length !== part.mirrors.length;
+
+  while (part.mirrors.length > reflections.length) {
+    disposeTwin(part.mirrors.pop()!, ctx);
+    changed = true;
+  }
+  if (!reflections.length || !part.mesh || !part.geometryKey) return changed;
+
+  const rest = (part.root.userData.oui3Rest as THREE.Vector3 | undefined) ?? part.root.position;
+  const safeScale = new THREE.Vector3(
+    Math.max(targetScale.x, SIZE_MIN),
+    Math.max(targetScale.y, SIZE_MIN),
+    Math.max(targetScale.z, SIZE_MIN),
+  );
+  const tRoot = new THREE.Matrix4().compose(rest, part.root.quaternion, safeScale);
+  const tRootInv = tRoot.clone().invert();
+  part.mesh.updateMatrix();
+  const tMesh = tRoot.clone().multiply(part.mesh.matrix);
+  const wantOutline = outlineApplies(part, ctx.figure);
+
+  reflections.forEach((signs, i) => {
+    const mKey = `mirror:${signs.join(",")}:${part.geometryKey}`;
+    let twin = part.mirrors[i];
+    if (!twin) {
+      const mesh = new THREE.Mesh();
+      mesh.name = `${part.component}-mirror`;
+      mesh.matrixAutoUpdate = false;
+      part.root.add(mesh);
+      twin = {
+        signs,
+        mesh,
+        geometryKey: "",
+        hull: null,
+      };
+      part.mirrors[i] = twin;
+      changed = true;
+    }
+    if (twin.geometryKey !== mKey) {
+      const source = part.mesh!.geometry;
+      const g = ctx.geometries.get(mKey, () => mirrorGeometry(source, signs));
+      if (twin.geometryKey) ctx.geometries.release(twin.geometryKey);
+      twin.mesh.geometry = g;
+      twin.geometryKey = mKey;
+      twin.signs = signs;
+      changed = true;
+    }
+    twin.mesh.material = part.mesh!.material;
+    const m = new THREE.Matrix4().makeScale(signs[0], signs[1], signs[2]);
+    const localMatrix = tRootInv.clone().multiply(m).multiply(tMesh).multiply(m);
+    if (!twin.mesh.matrix.equals(localMatrix)) {
+      twin.mesh.matrix.copy(localMatrix);
+      changed = true;
+    }
+    syncTwinOutline(twin, wantOutline, part.entering, ctx);
+  });
+  return changed;
 }
 
 // ─── Enter animation ───
@@ -518,6 +715,7 @@ export function enterAnimation(part: PartInstance, ctx: RenderContext): void {
       if (target) part.root.scale.copy(target);
       refreshMaterial(part);
       if (part.hull) part.hull.visible = true;
+      for (const twin of part.mirrors) if (twin.hull) twin.hull.visible = true;
       if (part.edges) part.edges.visible = true;
       ctx.loop.invalidate();
     },
@@ -528,8 +726,13 @@ export function enterAnimation(part: PartInstance, ctx: RenderContext): void {
 /** Release everything a part holds: geometry, hull, own material, effects. */
 export function disposePart(part: PartInstance, ctx: RenderContext): void {
   for (const fn of part.cleanups.splice(0)) fn();
+  part.cutStop?.();
+  part.cutStop = null;
+  part.cutLocalPlane = null;
+  part.cutWorldPlane = null;
   part.pulseStop?.();
   part.pulseStop = null;
+  while (part.mirrors.length) disposeTwin(part.mirrors.pop()!, ctx);
   if (part.hull) {
     const hullKey = part.hull.userData.oui3GeometryKey as string | undefined;
     part.hull.removeFromParent();

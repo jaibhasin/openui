@@ -39,8 +39,14 @@ import {
 export const REPEAT_MAX = 256;
 
 const layoutSchema = z.object({
-  /** Copies evenly around a circle of `radius` about `axis` (default y), each facing outward. */
-  ring: z.object({ radius: z.number(), axis: z.enum(["x", "y", "z"]).optional() }).optional(),
+  /** Copies evenly around a circle of `radius` about `axis` (default y), across `arc` degrees (default 360). */
+  ring: z
+    .object({
+      radius: z.number(),
+      axis: z.enum(["x", "y", "z"]).optional(),
+      arc: z.number().optional(),
+    })
+    .optional(),
   /** Copies in a row, each `step` further along. */
   line: z.object({ step: vec3Schema }).optional(),
 });
@@ -110,9 +116,14 @@ function shareCopy(source: THREE.Object3D, part: unknown): THREE.Object3D {
   }
   copy.name = source.name;
   copy.visible = source.visible;
-  copy.position.copy(source.position);
-  copy.quaternion.copy(source.quaternion);
-  copy.scale.copy(source.scale);
+  if (!source.matrixAutoUpdate) {
+    copy.matrixAutoUpdate = false;
+    copy.matrix.copy(source.matrix);
+  } else {
+    copy.position.copy(source.position);
+    copy.quaternion.copy(source.quaternion);
+    copy.scale.copy(source.scale);
+  }
   // A click on a copy runs the template part's onClick.
   if (source.userData.oui3Part) copy.userData.oui3Part = part;
   for (const child of source.children) copy.add(shareCopy(child, part));
@@ -257,10 +268,14 @@ function layout(inst: RepeatInstance, template: THREE.Object3D, value: unknown):
   if (spec.ring) {
     const radius = readNumber(spec.ring.radius, 1, 0, 1000).value;
     const axis: Axis = spec.ring.axis ?? "y";
+    const arcDeg = readNumber(spec.ring.arc, 360, 1, 360).value;
+    const arcRad = THREE.MathUtils.degToRad(arcDeg);
+    const stepDenominator = arcDeg >= 359.999 ? n : Math.max(1, n - 1);
     inst.clones.forEach((clone, i) => {
-      // Rotate the template, pushed out by `radius`, by i/n of a turn about the axis: the
-      // template's own transform first, then the turn, so every copy faces outward the same way.
-      const turn = new THREE.Quaternion().setFromAxisAngle(AXIS[axis], (i / n) * Math.PI * 2);
+      // Rotate the template, pushed out by `radius`, around the axis: the template's own
+      // transform first, then the turn, so every copy faces outward (or stays pitched) the same way.
+      const angle = n <= 1 ? 0 : (i / stepDenominator) * arcRad;
+      const turn = new THREE.Quaternion().setFromAxisAngle(AXIS[axis], angle);
       const pos = basePos.clone().addScaledVector(RADIAL[axis], radius).applyQuaternion(turn);
       setRest(clone, pos);
       clone.quaternion.copy(turn).multiply(baseQuat);

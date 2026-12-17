@@ -24,6 +24,7 @@ import {
   vec3Schema,
 } from "./common";
 import { cylOptionsSchema, k, orientToAxis, partComponent } from "./primitives";
+import { revolveClosedProfile } from "./revolve";
 
 const COORD_MAX = SIZE_MAX;
 
@@ -96,6 +97,14 @@ export const Tube = defineComponent({
 
 const latheOptionsSchema = cylOptionsSchema
   .pick({ axis: true, segments: true })
+  .extend({
+    /** Wall thickness for hollow turned shells (nozzles, housings, bottles, domes, bells). */
+    thick: z.number().optional(),
+    /** Sweep angle in degrees (1..360, default 360); below 360 slices a solid cutaway shell. */
+    arc: z.number().optional(),
+    /** Start angle in degrees for a partial arc. */
+    arcStart: z.number().optional(),
+  })
   .extend(partOptionsSchema.shape);
 const latheProps = z.object({
   profile: z.array(vec2Schema),
@@ -104,11 +113,40 @@ const latheProps = z.object({
 });
 type LatheProps = z.infer<typeof latheProps>;
 
+/**
+ * Turn an open 2D meridian `[[r, y], …]` into a closed wall cross-section of thickness `thick`
+ * (or closed against the y-axis when `thick === 0`) so a partial `arc` cutaway has solid walls.
+ */
+function thickenProfile(profile: readonly number[][], thick: number): [number, number][] {
+  const outer: [number, number][] = profile.map(([r, y]) => [Math.max(0, r!), y!]);
+  if (!(thick > 1e-5)) {
+    const first = outer[0]!;
+    const last = outer[outer.length - 1]!;
+    const closed: [number, number][] = [...outer];
+    if (last[0] > 1e-5) closed.push([0, last[1]]);
+    if (first[0] > 1e-5) closed.push([0, first[1]]);
+    closed.push([first[0], first[1]]);
+    return closed;
+  }
+  const inner: [number, number][] = outer.map(([r, y], i) => {
+    const prev = outer[Math.max(0, i - 1)]!;
+    const next = outer[Math.min(outer.length - 1, i + 1)]!;
+    const dr = next[0] - prev[0];
+    const dy = next[1] - prev[1];
+    const len = Math.hypot(dr, dy) || 1;
+    // Outward normal of a bottom-to-top profile is (+dy, -dr) / len; step inward by `thick`.
+    const nr = dy / len;
+    const ny = -dr / len;
+    return [Math.max(0, r - nr * thick), y - ny * thick];
+  });
+  return [...outer, ...inner.reverse(), [outer[0]![0], outer[0]![1]]];
+}
+
 export const Lathe = defineComponent({
   name: "Lathe",
   props: latheProps,
   description:
-    "A round shape spun from a side profile [[radius, y], …] bottom to top (options.axis turns it): nozzles, bottles, lenses, cones, knobs.",
+    "A round shape spun from a side profile [[radius, y], …] bottom to top (options: axis, thick for hollow walls, arc < 360 for solid cutaway shells): nozzles, housings, bottles, lenses, bells, domes.",
   component: partComponent<LatheProps, typeof latheOptionsSchema>(
     "Lathe",
     latheOptionsSchema,
@@ -122,13 +160,30 @@ export const Lathe = defineComponent({
         return null;
       }
       const segments = Math.round(readNumber(options.segments, 48, 3, 128).value);
+      const thick = readNumber(options.thick, 0, 0, 1000).value;
+      const arc = readNumber(options.arc, 360, 1, 360).value;
+      const arcStart =
+        options.arcStart !== undefined
+          ? readNumber(options.arcStart, 0, -360, 360).value
+          : undefined;
+
+      if (!(thick > 1e-5) && arc >= 359.999) {
+        return {
+          key: `lathe:${segments}:${keyOf(profile)}`,
+          make: () =>
+            new THREE.LatheGeometry(
+              profile.map(([r, y]) => new THREE.Vector2(r, y)),
+              segments,
+            ),
+          orient: (mesh) => orientToAxis(mesh, options.axis),
+        };
+      }
+
+      const key = `lathe-cad:${segments}:${k(thick)}:${k(arc)}:${arcStart === undefined ? "auto" : k(arcStart)}:${keyOf(profile)}`;
       return {
-        key: `lathe:${segments}:${keyOf(profile)}`,
+        key,
         make: () =>
-          new THREE.LatheGeometry(
-            profile.map(([r, y]) => new THREE.Vector2(r, y)),
-            segments,
-          ),
+          revolveClosedProfile(thickenProfile(profile, thick), { segments, arc, arcStart }),
         orient: (mesh) => orientToAxis(mesh, options.axis),
       };
     },
@@ -137,10 +192,16 @@ export const Lathe = defineComponent({
 
 // ─── Extrude ───
 
+const extrudeOptionsSchema = partOptionsSchema.extend({
+  /** Extrusion thickness axis (default z: vertical plate; "y" lies flat horizontally; "x" faces sideways). */
+  axis: z.enum(["x", "y", "z"]).optional(),
+});
+
 const extrudeProps = z.object({
   outline: z.array(vec2Schema),
   depth: z.number().optional(),
   ...partTail,
+  options: extrudeOptionsSchema.optional(),
 });
 type ExtrudeProps = z.infer<typeof extrudeProps>;
 
@@ -148,10 +209,10 @@ export const Extrude = defineComponent({
   name: "Extrude",
   props: extrudeProps,
   description:
-    "A flat outline [[x, y], …] given thickness `depth` along z (options.bevel rounds it): brackets, blades, gears, custom plates and logos.",
-  component: partComponent<ExtrudeProps, typeof partOptionsSchema>(
+    'A flat outline [[x, y], …] given thickness `depth` (default along z; options.axis: "y" lays it flat horizontally in x–z, "x" stands it sideways; options.bevel rounds edges; options.mirror adds a symmetric twin): wings, fins, brackets, blades, plates, floorplans.',
+  component: partComponent<ExtrudeProps, typeof extrudeOptionsSchema>(
     "Extrude",
-    partOptionsSchema,
+    extrudeOptionsSchema,
     (props, options, warn) => {
       const { points, dropped } = validPoints(props.outline, 2);
       if (dropped) warn("outline");
@@ -174,9 +235,14 @@ export const Extrude = defineComponent({
             bevelSegments: 3,
             curveSegments: 12,
           });
-          // Centre the thickness on z = 0, so `at` places the middle of the plate.
+          // Centre the thickness on 0, so `at` places the middle of the plate.
           geometry.translate(0, 0, -depth.value / 2);
           return geometry;
+        },
+        orient: (mesh) => {
+          if (options.axis === "y") mesh.rotation.set(Math.PI / 2, 0, 0);
+          else if (options.axis === "x") mesh.rotation.set(0, -Math.PI / 2, 0);
+          else mesh.rotation.set(0, 0, 0);
         },
       };
     },

@@ -59,7 +59,7 @@ export { Flow } from "./scene/motion/Flow";
 export { Badge } from "./scene/notes/Badge";
 export { Note } from "./scene/notes/Note";
 export { partOptionsSchema, vec2Schema, vec3Schema } from "./scene/parts/common";
-export { Box, Cyl, Plane, Sphere, Torus } from "./scene/parts/primitives";
+export { Box, Cyl, Gear, Helix, Plane, Sphere, Torus } from "./scene/parts/primitives";
 export { Extrude, Lathe, Tube } from "./scene/parts/profiles";
 
 // ─── Sketch ───

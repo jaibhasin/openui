@@ -4,10 +4,10 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createLibrary } from "../library";
 import { Figure } from "../scene/Figure";
-import { Box, Cyl } from "../scene/parts/primitives";
+import { Box, Cyl, Gear, Helix } from "../scene/parts/primitives";
 import { mount, type Harness } from "./helpers";
 
-const lib = createLibrary({ components: [Figure, Box, Cyl], root: "Figure" });
+const lib = createLibrary({ components: [Figure, Box, Cyl, Gear, Helix], root: "Figure" });
 let h: Harness;
 afterEach(() => {
   h?.dispose();
@@ -73,6 +73,60 @@ describe("Cyl", () => {
     expect(up.x).toBeCloseTo(0, 6);
     expect(up.y).toBeCloseTo(0, 6);
     expect(up.z).toBeCloseTo(1, 6);
+  });
+
+  it("supports hollow inner walls, bevelled rims, partial arc cutaways and from/to struts", () => {
+    h = mount(lib);
+    h.update(
+      'root = Figure("t", [shell, strut])\nshell = Cyl(0.5, 1.8, [0, 0, 0], "alu", { axis: "x", inner: 0.42, arc: 220, bevel: 0.02 })\nstrut = Cyl(0.04, 1, null, "steel", { from: [0, 0, 0], to: [1, 1, 0] })',
+    );
+    const meshes = h.meshes();
+    expect(meshes).toHaveLength(2);
+    expect(meshes[0]!.geometry.getAttribute("position").count).toBeGreaterThan(50);
+    // Strut defaults its centre to the midpoint [0.5, 0.5, 0] and has length sqrt(2).
+    expect(meshes[1]!.parent!.position.x).toBeCloseTo(0.5, 5);
+    expect(meshes[1]!.parent!.position.y).toBeCloseTo(0.5, 5);
+    meshes[1]!.geometry.computeBoundingBox();
+    const hBox = meshes[1]!.geometry.boundingBox!;
+    expect(hBox.max.y - hBox.min.y).toBeCloseTo(Math.SQRT2, 5);
+  });
+});
+
+describe("Gear, Helix, mirror and cut", () => {
+  it("builds a Gear with an axle bore and a Helix coil", () => {
+    h = mount(lib);
+    h.update(
+      'root = Figure("t", [g, s])\ng = Gear(0.4, 18, 0.12, [0, 0, 0], "gold", { hole: 0.1, axis: "x" })\ns = Helix(0.2, 0.9, 7, 0.025, [1, 0, 0], "copper", { axis: "x" })',
+    );
+    const meshes = h.meshes();
+    expect(meshes).toHaveLength(2);
+    expect(meshes[0]!.geometry).toBeInstanceOf(THREE.ExtrudeGeometry);
+    expect(meshes[1]!.geometry).toBeInstanceOf(THREE.TubeGeometry);
+  });
+
+  it("mirror adds symmetric twin meshes with ink outlines across one or two axes", () => {
+    h = mount(lib);
+    h.update(
+      'root = Figure("t", [foot])\nfoot = Box([0.2, 0.1, 0.3], [0.6, -0.4, 0.5], "alu", { mirror: ["x", "z"] })',
+    );
+    // Primary mesh + 3 reflected twins = 4 corner feet, each with an outline hull.
+    const meshes = h.meshes();
+    expect(meshes).toHaveLength(4);
+    for (const m of meshes) {
+      expect(m.children.filter((c) => c.userData.oui3Outline)).toHaveLength(1);
+    }
+  });
+
+  it("cut attaches a world clipping plane on a DoubleSide material clone", () => {
+    h = mount(lib);
+    h.update(
+      'root = Figure("t", [b])\nb = Box([1, 1, 1], [0, 0, 0], "alu", { cut: "z", cutAt: 0.1 })',
+    );
+    const mat = h.meshes()[0]!.material as THREE.Material;
+    expect(mat.side).toBe(THREE.DoubleSide);
+    expect(mat.clippingPlanes).toHaveLength(1);
+    expect(mat.clippingPlanes![0]!.normal.z).toBeCloseTo(-1, 5);
+    expect(mat.clippingPlanes![0]!.constant).toBeCloseTo(0.1, 5);
   });
 });
 

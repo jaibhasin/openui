@@ -15,7 +15,7 @@ import { Group as BaseGroup } from "../scene/Group";
 import { Flow } from "../scene/motion/Flow";
 import { Badge } from "../scene/notes/Badge";
 import { Note } from "../scene/notes/Note";
-import { Box, Cyl, Plane, Sphere, Torus } from "../scene/parts/primitives";
+import { Box, Cyl, Gear, Helix, Plane, Sphere, Torus } from "../scene/parts/primitives";
 import { Extrude, Lathe, Tube } from "../scene/parts/profiles";
 import { Repeat as BaseRepeat } from "../scene/Repeat";
 import { Arrow } from "../sketch/Arrow";
@@ -35,6 +35,8 @@ export const shapes: readonly DefinedComponent[] = [
   Tube,
   Lathe,
   Extrude,
+  Gear,
+  Helix,
 ];
 
 // A fresh union per slot (see uiLibrary.ts: a shared one is hoisted to an anonymous $def).

@@ -69,6 +69,8 @@ export function createWebGLBackend(): GpuBackend {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  // Allow per-part cutaways (`options.cut`) to slice meshes with a THREE.Plane.
+  renderer.localClippingEnabled = true;
   // We clear once per frame ourselves (clear()), then paint each Figure in turn. Auto-clearing
   // inside render() would be redundant.
   renderer.autoClear = false;
