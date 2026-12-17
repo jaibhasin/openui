@@ -26,6 +26,7 @@ import { defineComponent, type ThreeComponent } from "../library";
 import { prefersReducedMotion, tween } from "../loop/tween";
 import type { RenderContext } from "../reconciler/context";
 import { fitCamera, measureParts } from "./autoFrame";
+import { createContactShadow, type ContactShadow } from "./contactShadow";
 import { createOutlineMaterial, setOutlineWidth } from "./outline";
 import { syncOutline, type PartInstance } from "./parts/common";
 
@@ -71,6 +72,8 @@ export const figureOptionsSchema = z.object({
   background: z.string().optional(),
   /** The ink outline on parts (default true). */
   outline: z.boolean().optional(),
+  /** A soft contact shadow under the object (default true). */
+  shadow: z.boolean().optional(),
 });
 
 const figureProps = z.object({
@@ -82,6 +85,8 @@ const figureProps = z.object({
 type FigureProps = z.infer<typeof figureProps>;
 
 interface FigureInstance {
+  /** The soft shadow under the object (outside `root`, so it neither spins nor is measured). */
+  shadow: ContactShadow;
   el: HTMLElement;
   titleEl: HTMLElement;
   viewport: HTMLElement;
@@ -143,6 +148,8 @@ const figure: ThreeComponent<FigureProps, FigureInstance> = {
     fill.position.set(-4, 2, -3);
     const hemi = new THREE.HemisphereLight(0xffffff, 0xd8cfbf, 0.35);
     scene.add(key, fill, hemi);
+    const contactShadow = createContactShadow();
+    scene.add(contactShadow.mesh);
 
     const shared = acquireSharedRenderer();
     scene.environment = shared.environment();
@@ -235,6 +242,7 @@ const figure: ThreeComponent<FigureProps, FigureInstance> = {
       framed: false,
       disposed: false,
       cancelCameraTween: () => {},
+      shadow: contactShadow,
       stopSpin: () => {},
       spin: 0,
     });
@@ -294,6 +302,7 @@ const figure: ThreeComponent<FigureProps, FigureInstance> = {
     });
 
     inst.disposeExtras = () => {
+      contactShadow.dispose();
       observer?.disconnect();
       outlineMaterial.dispose();
       css2d.domElement.remove();
@@ -316,6 +325,7 @@ const figure: ThreeComponent<FigureProps, FigureInstance> = {
     inst.handle.scene.background = options.background
       ? new THREE.Color(safeColour(options.background))
       : null;
+    (inst.shadow.mesh.material as THREE.Material).visible = options.shadow !== false;
     const outline = options.outline !== false;
     if (outline !== inst.handle.outline.enabled) {
       inst.handle.outline.enabled = outline;
@@ -383,8 +393,12 @@ function reframe(inst: FigureInstance, ctx: RenderContext): void {
   const { handle } = inst;
   const box = measureParts(handle.root);
   inst.setBounds(box);
-  if (box.isEmpty()) return;
+  if (box.isEmpty()) {
+    inst.shadow.fit(box, false);
+    return;
+  }
   const radius = box.getBoundingSphere(new THREE.Sphere()).radius;
+  inst.shadow.fit(box, inst.spin !== 0);
   setOutlineWidth(handle.outline.material, radius);
   ctx.loop.invalidate();
   if (inst.userMoved) return;
