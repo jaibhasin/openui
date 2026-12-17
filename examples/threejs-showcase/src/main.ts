@@ -5,7 +5,7 @@
  * hand-written exception, marked as such until real recordings replace it).
  */
 import { createRenderer, threeLibrary, type ThreeRenderer } from "@openuidev/threejs-lang";
-import { demoTools, streamPatch, suggestPatch } from "./edits";
+import { demoTools } from "./edits";
 import { replay, type Recording } from "./replay";
 import { resolveImage } from "./resolveImage";
 import { createTypewriter, type Typewriter } from "./typewriter";
@@ -29,7 +29,6 @@ const stage = $("stage");
 const raw = $("raw");
 const promptEl = $("prompt");
 const badge = $("badge");
-const patchEl = $<HTMLTextAreaElement>("patch");
 
 sceneSelect.append(new Option("Choose a scene", ""));
 for (const { name, rec } of recordings) {
@@ -45,15 +44,8 @@ let typing: Typewriter | null = null;
 const DEFAULT_SPEED = 5;
 /** Live mode: the shortest gap between two scene redraws from the raw stream (a light throttle). */
 const LIVE_SCENE_MS = 50;
-/** The full program on screen (the recording once replayed, then each merged patch). */
+/** The full program on screen (the recording once replayed, or the latest live reply). */
 let current = "";
-let stopPatch: (() => void) | null = null;
-
-/** A starting patch for each sample: something small worth changing. */
-const SAMPLE_PATCHES: Record<string, string> = {
-  "mechanical-watch":
-    'caseRing = Cyl(1.55, 0.42, [0, 0.03, 0], "gold", {inner: 1.43, arc: 250, bevel: 0.025})',
-};
 
 const eventsEl = $("events");
 const eventLive = $("event-live");
@@ -122,25 +114,10 @@ function startTyping(r: ThreeRenderer | null, onDone?: (text: string) => void): 
   return t;
 }
 
-/** True once the user edits the patch box, so a suggestion does not overwrite their text. */
-let patchDirty = false;
-/** The suggestion currently in the box, so a newer one can replace it and a user edit cannot. */
-let suggestedPatch = "";
-
-function offerPatch(program: string, sceneName: string, allowFallback: boolean) {
-  if (patchDirty) return;
-  const next = suggestPatch(program, allowFallback ? (SAMPLE_PATCHES[sceneName] ?? "") : "");
-  if (!next || next === suggestedPatch) return;
-  if (patchEl.value && patchEl.value !== suggestedPatch) return;
-  suggestedPatch = next;
-  patchEl.value = next;
-}
-
 /** Empty stage: no recorded scene is playing. */
 function showBlank() {
   playing?.stop();
   typing?.stop();
-  stopPatch?.();
   liveAbort?.abort();
   renderer?.dispose();
   renderer = newRenderer(true);
@@ -148,9 +125,6 @@ function showBlank() {
   badge.textContent = "";
   raw.textContent = "";
   current = "";
-  patchDirty = false;
-  suggestedPatch = "";
-  patchEl.value = "";
 }
 
 function play() {
@@ -161,49 +135,23 @@ function play() {
   }
   playing?.stop();
   typing?.stop();
-  stopPatch?.();
   liveAbort?.abort();
   renderer?.dispose();
   promptEl.textContent = entry.rec.prompt;
   badge.textContent = entry.name.startsWith("dev-") ? "dev sample (hand-written)" : entry.rec.model;
-  patchDirty = false;
-  suggestedPatch = "";
-  patchEl.value = "";
   renderer = newRenderer();
   raw.textContent = "";
   const t = startTyping(renderer, (text) => {
     current = text;
-    offerPatch(text, entry.name, true);
   });
   playing = replay(
     entry.rec,
     (text, isStreaming) => {
       current = text;
-      offerPatch(text, entry.name, !isStreaming);
       if (isStreaming) t.push(text);
       else t.end();
     },
     Number(speedSelect.value) || DEFAULT_SPEED,
-  );
-}
-
-/** Stream the patch box's statements (shown growing in the Stream panel), then merge them. */
-function applyPatchBox() {
-  const patch = patchEl.value.trim();
-  const r = renderer;
-  if (!patch || !r) return;
-  playing?.stop();
-  typing?.stop();
-  stopPatch?.();
-  stopPatch = streamPatch(
-    current,
-    patch,
-    (text) => (raw.textContent = `${current}\n\n// patch (streaming)\n${text}`),
-    (program) => {
-      current = program;
-      raw.textContent = program;
-      r.update(program, false);
-    },
   );
 }
 
@@ -217,14 +165,10 @@ let liveAbort: AbortController | null = null;
 function blankStage() {
   playing?.stop();
   typing?.stop();
-  stopPatch?.();
   renderer?.dispose();
   stage.replaceChildren();
   renderer = newRenderer(true);
   current = "";
-  patchDirty = false;
-  suggestedPatch = "";
-  patchEl.value = "";
 }
 
 async function ask(prompt: string) {
@@ -299,7 +243,6 @@ async function ask(prompt: string) {
     r.update(text, false);
     t.end();
     current = text;
-    offerPatch(text, "", true);
     history.push({ role: "user", content: prompt }, { role: "assistant", content: text });
     const savedName = res.headers.get("x-recording");
     if (savedName) await addSavedScene(savedName);
@@ -325,10 +268,6 @@ sceneSelect.addEventListener("change", () => {
   if (suppressSceneChange) return;
   history.length = 0;
   play();
-});
-$("apply-patch").addEventListener("click", applyPatchBox);
-patchEl.addEventListener("input", () => {
-  patchDirty = true;
 });
 $("replay").addEventListener("click", () => {
   history.length = 0;

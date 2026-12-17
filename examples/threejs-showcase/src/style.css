@@ -110,7 +110,7 @@ textarea:focus-visible {
   border-bottom: none;
 }
 
-/* Program, events, and patch. Closed while recording. */
+/* Program and events. Closed while recording. */
 .drawer {
   position: relative;
   z-index: 20;
@@ -183,28 +183,6 @@ textarea:focus-visible {
   font-weight: 500;
   pointer-events: none;
   box-shadow: 0 8px 24px rgba(36, 35, 32, 0.18);
-}
-
-.hint {
-  margin: 0 0 6px;
-  color: var(--soft);
-  font-size: 13px;
-}
-
-.patch {
-  width: 100%;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--paper);
-  resize: vertical;
-  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
-  font-size: 12px;
-  line-height: 1.45;
-}
-
-#apply-patch {
-  margin-top: 8px;
 }
 
 /* Transport. One dark bar, the rest of the page stays the paper. */
