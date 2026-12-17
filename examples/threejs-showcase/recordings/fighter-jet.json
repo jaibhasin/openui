@@ -1,0 +1,671 @@
+{
+  "title": "Fighter jet engine (claude-opus-5-5)",
+  "prompt": "I want to see how a engine of a fighter jet works.",
+  "model": "claude-opus-5-5",
+  "chunks": [
+    {
+      "t": 0,
+      "text": "root = Stack([title, intro, tabs, metric"
+    },
+    {
+      "t": 30,
+      "text": "s, parts, askRow])\n$speed = 5\n$afterburn"
+    },
+    {
+      "t": 60,
+      "text": "er = false\n$explode = 0\n$view = \"3d\"\ntit"
+    },
+    {
+      "t": 90,
+      "text": "le = Text(\"How a fighter jet engine work"
+    },
+    {
+      "t": 120,
+      "text": "s\", \"heading\")\nintro = Text(\"A fighter j"
+    },
+    {
+      "t": 150,
+      "text": "et uses a low-bypass turbofan with an af"
+    },
+    {
+      "t": 180,
+      "text": "terburner. It works in four steps: suck,"
+    },
+    {
+      "t": 210,
+      "text": " squeeze, bang, blow. A spinning fan and"
+    },
+    {
+      "t": 240,
+      "text": " compressor squeeze incoming air, fuel b"
+    },
+    {
+      "t": 270,
+      "text": "urns in it, and the hot gas spins a turb"
+    },
+    {
+      "t": 300,
+      "text": "ine that drives the compressor. The gas "
+    },
+    {
+      "t": 330,
+      "text": "then shoots out the nozzle as thrust. Fl"
+    },
+    {
+      "t": 360,
+      "text": "ip on the afterburner to spray extra fue"
+    },
+    {
+      "t": 390,
+      "text": "l into the exhaust for a big burst of po"
+    },
+    {
+      "t": 420,
+      "text": "wer.\", \"body\")\ntabs = Tabs([{value: \"3d\""
+    },
+    {
+      "t": 450,
+      "text": ", label: \"3D cutaway\", children: [fig, c"
+    },
+    {
+      "t": 480,
+      "text": "ontrols]}, {value: \"flow\", label: \"Step "
+    },
+    {
+      "t": 510,
+      "text": "by step\", children: [diagram]}], $view)\n"
+    },
+    {
+      "t": 540,
+      "text": "fig = Figure(\"Afterburning turbofan (cut"
+    },
+    {
+      "t": 570,
+      "text": "away)\", [engine, intakeArrow, exhaustArr"
+    },
+    {
+      "t": 600,
+      "text": "ow, bypassFlow, coreFlow, lFan, lComp, l"
+    },
+    {
+      "t": 630,
+      "text": "Comb, lTurb, lAB, lNoz, b1, b2, b3, b4, "
+    },
+    {
+      "t": 660,
+      "text": "abNote], {height: 420, tilt: 18})\nengine"
+    },
+    {
+      "t": 690,
+      "text": " = Group([casing, coreCasing, shaft, fan"
+    },
+    {
+      "t": 720,
+      "text": "Sec, compSec, combSec, turbSec, abSec, n"
+    },
+    {
+      "t": 750,
+      "text": "ozzle], [0, 0, 0], {explode: $explode})\n"
+    },
+    {
+      "t": 780,
+      "text": "casing = Lathe([[0.44, -1.62], [0.47, -1"
+    },
+    {
+      "t": 810,
+      "text": ".4], [0.47, 0.6], [0.42, 1.3]], [0, 0, 0"
+    },
+    {
+      "t": 840,
+      "text": "], \"ghost\", {axis: \"x\"})\ncoreCasing = Cy"
+    },
+    {
+      "t": 870,
+      "text": "l(0.26, 1.9, [-0.05, 0, 0], \"ghost:#88AA"
+    },
+    {
+      "t": 900,
+      "text": "CC\", {axis: \"x\"})\nshaft = Cyl(0.035, 2.0"
+    },
+    {
+      "t": 930,
+      "text": ", [-0.4, 0, 0], \"steel\", {axis: \"x\"})\nfa"
+    },
+    {
+      "t": 960,
+      "text": "nSec = Group([spinner, fanStages], [-1.3"
+    },
+    {
+      "t": 990,
+      "text": "5, 0, 0], {spin: $speed, spinAxis: \"x\"})"
+    },
+    {
+      "t": 1020,
+      "text": "\nspinner = Lathe([[0, -0.25], [0.07, -0."
+    },
+    {
+      "t": 1050,
+      "text": "15], [0.13, 0]], [0, 0, 0], \"paint:#3B42"
+    },
+    {
+      "t": 1080,
+      "text": "52\", {axis: \"x\"})\nfanStages = Repeat(fan"
+    },
+    {
+      "t": 1110,
+      "text": "Disc, 3, {line: {step: [0.12, 0, 0]}}, ["
+    },
+    {
+      "t": 1140,
+      "text": "0.05, 0, 0])\nfanDisc = Group([fanHub, Re"
+    },
+    {
+      "t": 1170,
+      "text": "peat(fanBlade, 18, {ring: {radius: 0.27,"
+    },
+    {
+      "t": 1200,
+      "text": " axis: \"x\"}})])\nfanHub = Cyl(0.13, 0.05,"
+    },
+    {
+      "t": 1230,
+      "text": " [0, 0, 0], \"steel\", {axis: \"x\"})\nfanBla"
+    },
+    {
+      "t": 1260,
+      "text": "de = Box([0.025, 0.28, 0.06], [0, 0, 0],"
+    },
+    {
+      "t": 1290,
+      "text": " \"alu\")\ncompSec = Group([compHub, compSt"
+    },
+    {
+      "t": 1320,
+      "text": "ages], [-0.6, 0, 0], {spin: $speed * 1.5"
+    },
+    {
+      "t": 1350,
+      "text": ", spinAxis: \"x\"})\ncompHub = Cyl(0.11, 0."
+    },
+    {
+      "t": 1380,
+      "text": "75, [0, 0, 0], \"steel\", {axis: \"x\"})\ncom"
+    },
+    {
+      "t": 1410,
+      "text": "pStages = Repeat(compDisc, 6, {line: {st"
+    },
+    {
+      "t": 1440,
+      "text": "ep: [0.12, 0, 0]}}, [-0.3, 0, 0])\ncompDi"
+    },
+    {
+      "t": 1470,
+      "text": "sc = Repeat(compBlade, 16, {ring: {radiu"
+    },
+    {
+      "t": 1500,
+      "text": "s: 0.17, axis: \"x\"}})\ncompBlade = Box([0"
+    },
+    {
+      "t": 1530,
+      "text": ".015, 0.12, 0.04], [0, 0, 0], \"paint:#9F"
+    },
+    {
+      "t": 1560,
+      "text": "B4C7\")\ncombSec = Group([burner, injector"
+    },
+    {
+      "t": 1590,
+      "text": "s], [0.05, 0, 0])\nburner = Cyl(0.22, 0.4"
+    },
+    {
+      "t": 1620,
+      "text": ", [0, 0, 0], \"glow:#FF7A2F\", {axis: \"x\","
+    },
+    {
+      "t": 1650,
+      "text": " opacity: 0.75, pulse: true})\ninjectors "
+    },
+    {
+      "t": 1680,
+      "text": "= Repeat(injector, 10, {ring: {radius: 0"
+    },
+    {
+      "t": 1710,
+      "text": ".2, axis: \"x\"}}, [-0.2, 0, 0])\ninjector "
+    },
+    {
+      "t": 1740,
+      "text": "= Sphere(0.025, [0, 0, 0], \"copper\")\ntur"
+    },
+    {
+      "t": 1770,
+      "text": "bSec = Group([turbStages], [0.42, 0, 0],"
+    },
+    {
+      "t": 1800,
+      "text": " {spin: $speed * 1.5, spinAxis: \"x\"})\ntu"
+    },
+    {
+      "t": 1830,
+      "text": "rbStages = Repeat(turbDisc, 2, {line: {s"
+    },
+    {
+      "t": 1860,
+      "text": "tep: [0.12, 0, 0]}}, [-0.06, 0, 0])\nturb"
+    },
+    {
+      "t": 1890,
+      "text": "Disc = Group([turbHub, Repeat(turbBlade,"
+    },
+    {
+      "t": 1920,
+      "text": " 20, {ring: {radius: 0.17, axis: \"x\"}})]"
+    },
+    {
+      "t": 1950,
+      "text": ")\nturbHub = Cyl(0.1, 0.05, [0, 0, 0], \"s"
+    },
+    {
+      "t": 1980,
+      "text": "teel\", {axis: \"x\"})\nturbBlade = Box([0.0"
+    },
+    {
+      "t": 2010,
+      "text": "15, 0.13, 0.04], [0, 0, 0], \"paint:#C98A"
+    },
+    {
+      "t": 2040,
+      "text": "3A\")\nabSec = Group([flameholder, sprayRi"
+    },
+    {
+      "t": 2070,
+      "text": "ng, abFlame], [0.95, 0, 0])\nflameholder "
+    },
+    {
+      "t": 2100,
+      "text": "= Torus(0.2, 0.015, [0, 0, 0], \"steel\", "
+    },
+    {
+      "t": 2130,
+      "text": "{rotate: [0, 0, 90]})\nsprayRing = Torus("
+    },
+    {
+      "t": 2160,
+      "text": "0.27, 0.01, [-0.08, 0, 0], \"copper\", {ro"
+    },
+    {
+      "t": 2190,
+      "text": "tate: [0, 0, 90]})\nabFlame = Cyl(0.3, 0."
+    },
+    {
+      "t": 2220,
+      "text": "6, [0.25, 0, 0], \"glow:#FF9A3C\", {axis: "
+    },
+    {
+      "t": 2250,
+      "text": "\"x\", rTop: 0.2, opacity: 0.6, hidden: !$"
+    },
+    {
+      "t": 2280,
+      "text": "afterburner, pulse: true})\nnozzle = Grou"
+    },
+    {
+      "t": 2310,
+      "text": "p([Repeat(petal, 12, {ring: {radius: $af"
+    },
+    {
+      "t": 2340,
+      "text": "terburner ? 0.38 : 0.31, axis: \"x\"}})], "
+    },
+    {
+      "t": 2370,
+      "text": "[1.5, 0, 0])\npetal = Box([0.3, 0.02, 0.1"
+    },
+    {
+      "t": 2400,
+      "text": "7], [0, 0, 0], \"paint:#4A4F57\")\nintakeAr"
+    },
+    {
+      "t": 2430,
+      "text": "row = Arrow3D([[-2.4, 0, 0], [-1.7, 0, 0"
+    },
+    {
+      "t": 2460,
+      "text": "]], \"glow:#9BD3F5\", {r: 0.1, opacity: 0."
+    },
+    {
+      "t": 2490,
+      "text": "5})\nexhaustArrow = Arrow3D([[1.7, 0, 0],"
+    },
+    {
+      "t": 2520,
+      "text": " [2.7, 0, 0]], $afterburner ? \"glow:#FF6"
+    },
+    {
+      "t": 2550,
+      "text": "A1F\" : \"glow:#FFB36B\", {r: $afterburner "
+    },
+    {
+      "t": 2580,
+      "text": "? 0.24 : 0.12, opacity: 0.6})\nbypassFlow"
+    },
+    {
+      "t": 2610,
+      "text": " = Flow([[-2.2, 0.36, 0], [-1.2, 0.36, 0"
+    },
+    {
+      "t": 2640,
+      "text": "], [0, 0.37, 0], [1.3, 0.32, 0], [2.2, 0"
+    },
+    {
+      "t": 2670,
+      "text": ".3, 0]], \"#9BD3F5\", {speed: 0.5 + $speed"
+    },
+    {
+      "t": 2700,
+      "text": " * 0.15, count: 40, size: 0.025})\ncoreFl"
+    },
+    {
+      "t": 2730,
+      "text": "ow = Flow([[-2.2, 0.15, 0], [-1.2, 0.2, "
+    },
+    {
+      "t": 2760,
+      "text": "0], [-0.3, 0.18, 0], [0.05, 0.15, 0], [0"
+    },
+    {
+      "t": 2790,
+      "text": ".6, 0.15, 0], [1.4, 0.1, 0], [2.4, 0.05,"
+    },
+    {
+      "t": 2820,
+      "text": " 0]], \"#FF8A3D\", {speed: 0.5 + $speed * "
+    },
+    {
+      "t": 2850,
+      "text": "0.15, count: 50, size: 0.03})\nlFan = Lab"
+    },
+    {
+      "t": 2880,
+      "text": "el(fanSec, \"fan (suck)\", {tone: \"sky\", s"
+    },
+    {
+      "t": 2910,
+      "text": "ide: \"above\"})\nlComp = Label(compSec, \"c"
+    },
+    {
+      "t": 2940,
+      "text": "ompressor (squeeze)\", {tone: \"sky\", side"
+    },
+    {
+      "t": 2970,
+      "text": ": \"below\"})\nlComb = Label(burner, \"combu"
+    },
+    {
+      "t": 3000,
+      "text": "stion chamber (bang)\", {tone: \"peach\", s"
+    },
+    {
+      "t": 3030,
+      "text": "ide: \"above\"})\nlTurb = Label(turbSec, \"t"
+    },
+    {
+      "t": 3060,
+      "text": "urbine (blow)\", {tone: \"lemon\", side: \"b"
+    },
+    {
+      "t": 3090,
+      "text": "elow\"})\nlAB = Label(abSec, \"afterburner\""
+    },
+    {
+      "t": 3120,
+      "text": ", {tone: \"peach\", side: \"above\"})\nlNoz ="
+    },
+    {
+      "t": 3150,
+      "text": " Label(nozzle, \"variable nozzle\", {tone:"
+    },
+    {
+      "t": 3180,
+      "text": " \"lilac\", side: \"below\"})\nb1 = Badge(1, "
+    },
+    {
+      "t": 3210,
+      "text": "[-1.3, 0.62, 0])\nb2 = Badge(2, [-0.6, 0."
+    },
+    {
+      "t": 3240,
+      "text": "62, 0])\nb3 = Badge(3, [0.05, 0.62, 0])\nb"
+    },
+    {
+      "t": 3270,
+      "text": "4 = Badge(4, [0.42, 0.62, 0])\nabNote = N"
+    },
+    {
+      "t": 3300,
+      "text": "ote(\"Afterburner on: about 70% more thru"
+    },
+    {
+      "t": 3330,
+      "text": "st, but it burns fuel 3–4× faster!\", [1."
+    },
+    {
+      "t": 3360,
+      "text": "6, 0.9, 0], \"peach\")\ncontrols = Stack([s"
+    },
+    {
+      "t": 3390,
+      "text": "peedSlider, abToggle, explodeSlider])\nsp"
+    },
+    {
+      "t": 3420,
+      "text": "eedSlider = Slider(\"speed\", 0, 12, 1, $s"
+    },
+    {
+      "t": 3450,
+      "text": "peed, \"Spool speed (RPM)\")\nabToggle = To"
+    },
+    {
+      "t": 3480,
+      "text": "ggle(\"afterburner\", \"Afterburner\", $afte"
+    },
+    {
+      "t": 3510,
+      "text": "rburner)\nexplodeSlider = Slider(\"explode"
+    },
+    {
+      "t": 3540,
+      "text": "\", 0, 1, 0.01, $explode, \"Explode sectio"
+    },
+    {
+      "t": 3570,
+      "text": "ns\")\ndiagram = Paper(\"turbofan flow\", \"S"
+    },
+    {
+      "t": 3600,
+      "text": "uck, squeeze, bang, blow\", [nIntake, nCo"
+    },
+    {
+      "t": 3630,
+      "text": "mp, nComb, nTurb, nAB, nNoz, nBypass, a1"
+    },
+    {
+      "t": 3660,
+      "text": ", a2, a3, a4, a5, a6, a7, aShaft, sShaft"
+    },
+    {
+      "t": 3690,
+      "text": ", pb1, pb2, pb3, pb4], {width: 640, heig"
+    },
+    {
+      "t": 3720,
+      "text": "ht: 230})\nnIntake = Node(\"Intake + fan\","
+    },
+    {
+      "t": 3750,
+      "text": " [20, 40], [100, 34], \"sky\")\nnComp = Nod"
+    },
+    {
+      "t": 3780,
+      "text": "e(\"Compressor\", [140, 40], [100, 34], \"s"
+    },
+    {
+      "t": 3810,
+      "text": "ky\")\nnComb = Node(\"Combustor\", [260, 40]"
+    },
+    {
+      "t": 3840,
+      "text": ", [100, 34], \"peach\")\nnTurb = Node(\"Turb"
+    },
+    {
+      "t": 3870,
+      "text": "ine\", [380, 40], [100, 34], \"lemon\")\nnAB"
+    },
+    {
+      "t": 3900,
+      "text": " = Node(\"Afterburner\", [500, 40], [110, "
+    },
+    {
+      "t": 3930,
+      "text": "34], \"peach\")\nnNoz = Node(\"Nozzle → thru"
+    },
+    {
+      "t": 3960,
+      "text": "st\", [500, 150], [110, 34], \"lilac\")\nnBy"
+    },
+    {
+      "t": 3990,
+      "text": "pass = Node(\"Bypass air (cool)\", [200, 1"
+    },
+    {
+      "t": 4020,
+      "text": "50], [140, 34], \"sky\")\na1 = Arrow(nIntak"
+    },
+    {
+      "t": 4050,
+      "text": "e, nComp)\na2 = Arrow(nComp, nComb)\na3 = "
+    },
+    {
+      "t": 4080,
+      "text": "Arrow(nComb, nTurb)\na4 = Arrow(nTurb, nA"
+    },
+    {
+      "t": 4110,
+      "text": "B)\na5 = Arrow(nAB, nNoz)\na6 = Arrow(nInt"
+    },
+    {
+      "t": 4140,
+      "text": "ake, nBypass, \"sky\")\na7 = Arrow(nBypass,"
+    },
+    {
+      "t": 4170,
+      "text": " nNoz, \"sky\")\naShaft = Arrow([430, 95], "
+    },
+    {
+      "t": 4200,
+      "text": "[70, 95], \"lemon\")\nsShaft = Sketch(\"shaf"
+    },
+    {
+      "t": 4230,
+      "text": "t: turbine spins the fan + compressor\", "
+    },
+    {
+      "t": 4260,
+      "text": "[130, 120], 15)\npb1 = Badge(1, [70, 28])"
+    },
+    {
+      "t": 4290,
+      "text": "\npb2 = Badge(2, [190, 28])\npb3 = Badge(3"
+    },
+    {
+      "t": 4320,
+      "text": ", [310, 28])\npb4 = Badge(4, [430, 28])\nm"
+    },
+    {
+      "t": 4350,
+      "text": "etrics = Stack([mThrust, mTemp, mRatio],"
+    },
+    {
+      "t": 4380,
+      "text": " \"row\")\nmThrust = Metric(\"Thrust (kN)\", "
+    },
+    {
+      "t": 4410,
+      "text": "$afterburner ? 129 : 76)\nmTemp = Metric("
+    },
+    {
+      "t": 4440,
+      "text": "\"Exhaust temp (°C)\", $afterburner ? 1700"
+    },
+    {
+      "t": 4470,
+      "text": " : 650)\nmRatio = Metric(\"Overall pressur"
+    },
+    {
+      "t": 4500,
+      "text": "e ratio\", 30)\nparts = Table([Col(\"Stage\""
+    },
+    {
+      "t": 4530,
+      "text": ", [\"Fan\", \"Compressor\", \"Combustor\", \"Tu"
+    },
+    {
+      "t": 4560,
+      "text": "rbine\", \"Afterburner\", \"Nozzle\"]), Col(\""
+    },
+    {
+      "t": 4590,
+      "text": "What it does\", [\"sucks in huge amounts o"
+    },
+    {
+      "t": 4620,
+      "text": "f air; some bypasses the core\", \"squeeze"
+    },
+    {
+      "t": 4650,
+      "text": "s core air to ~30× its pressure\", \"spray"
+    },
+    {
+      "t": 4680,
+      "text": "s in fuel and burns it continuously\", \"h"
+    },
+    {
+      "t": 4710,
+      "text": "ot gas spins it; the shaft drives fan + "
+    },
+    {
+      "t": 4740,
+      "text": "compressor\", \"burns extra fuel in the ex"
+    },
+    {
+      "t": 4770,
+      "text": "haust for a thrust boost\", \"petals open "
+    },
+    {
+      "t": 4800,
+      "text": "or close to shape the jet for max speed\""
+    },
+    {
+      "t": 4830,
+      "text": "])])\naskRow = Stack([Button(\"How does it"
+    },
+    {
+      "t": 4860,
+      "text": " differ from an airliner engine?\"), Butt"
+    },
+    {
+      "t": 4890,
+      "text": "on(\"What is thrust vectoring?\", @ToAssis"
+    },
+    {
+      "t": 4920,
+      "text": "tant(\"Explain thrust vectoring on fighte"
+    },
+    {
+      "t": 4950,
+      "text": "r jet engines\"), \"secondary\")], \"row\")"
+    }
+  ]
+}
