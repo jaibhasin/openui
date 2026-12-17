@@ -96,6 +96,16 @@ describe("Arrow3D", () => {
     expect(tube.children.filter((c) => c.userData.oui3Outline)).toHaveLength(0);
   });
 
+  it("gives solid paint arrows an ink outline on both shaft and cone head", () => {
+    stubReducedMotion(true);
+    h = mount(lib);
+    h.update('root = Figure("t", [a])\na = Arrow3D([[0,0,0], [1,0,0]], "paint:#7FB7E6")');
+    const tube = h.meshes().find((m) => m.geometry instanceof THREE.TubeGeometry)!;
+    const cone = h.meshes().find((m) => m.geometry instanceof THREE.ConeGeometry)!;
+    expect(tube.children.filter((c) => c.userData.oui3Outline)).toHaveLength(1);
+    expect(cone.children.filter((c) => c.userData.oui3Outline)).toHaveLength(1);
+  });
+
   it("draws in: the shaft's draw range grows to the full length", () => {
     h = mount(lib);
     h.update('root = Figure("t", [a])\na = Arrow3D([[0,0,0], [2,0,0]])');

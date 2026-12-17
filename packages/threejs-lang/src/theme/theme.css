@@ -90,13 +90,16 @@
 }
 .oui3-label-dot {
   position: absolute;
-  left: -4px;
-  top: -4px;
-  width: 8px;
-  height: 8px;
+  left: -4.5px;
+  top: -4.5px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: var(--oui3-paper);
   border: 2px solid var(--oui3-ink);
+  box-shadow:
+    0 0 0 1.5px var(--oui3-paper),
+    0 1px 4px rgba(0, 0, 0, 0.25);
 }
 .oui3-label-line {
   position: absolute;
@@ -105,27 +108,34 @@
   width: 1px;
   height: 1px;
   overflow: visible;
+  filter: drop-shadow(0 0 1.2px var(--oui3-paper)) drop-shadow(0 0 0.9px var(--oui3-paper));
 }
 .oui3-label-line line {
   stroke: var(--oui3-ink);
-  stroke-width: 1.5;
+  stroke-width: 1.75;
   stroke-linecap: round;
 }
 .oui3-label-tag {
   position: absolute;
   white-space: nowrap;
   font-family: var(--oui3-font-hand);
-  font-size: 15px;
+  font-size: 16px;
+  line-height: 1.2;
   color: var(--oui3-ink);
-  padding: 1px 6px;
-  background: color-mix(in srgb, var(--oui3-paper) 85%, transparent);
-  border-radius: 4px;
+  padding: 2px 10px;
+  background: var(--oui3-paper);
+  border: 1.5px solid var(--oui3-ink);
+  border-radius: 6px;
+  box-shadow:
+    0 2px 0 rgba(43, 42, 40, 0.14),
+    0 4px 10px rgba(43, 42, 40, 0.1);
 }
-/* A toned tag: a pastel fill with a slightly darker outline, to colour-code parts. */
+/* A toned tag: a poster callout pill with a bold coloured left accent stripe. */
 .oui3-label-tag[data-tone] {
-  background: color-mix(in srgb, var(--oui3-label-tone) 38%, var(--oui3-paper));
-  border: 1px solid color-mix(in srgb, var(--oui3-label-tone) 75%, var(--oui3-ink));
-  padding: 1px 8px;
+  background: color-mix(in srgb, var(--oui3-label-tone) 30%, var(--oui3-paper));
+  border: 1.5px solid var(--oui3-ink);
+  border-left: 5px solid color-mix(in srgb, var(--oui3-label-tone) 88%, var(--oui3-ink));
+  padding: 2px 10px 2px 9px;
   border-radius: 6px;
 }
 .oui3-label-tag[data-tone="sky"] {

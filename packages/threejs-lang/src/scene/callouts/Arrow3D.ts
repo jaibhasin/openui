@@ -11,6 +11,8 @@ import * as THREE from "three";
 import { z } from "zod/v4";
 import { defineComponent, type ThreeComponent } from "../../library";
 import { tween } from "../../loop/tween";
+import type { RenderContext } from "../../reconciler/context";
+import { attachOutline } from "../outline";
 import {
   applyPartCommon,
   clearGeometry,
@@ -46,6 +48,7 @@ interface ArrowInstance {
   part: PartInstance;
   head: THREE.Mesh;
   headKey: string | null;
+  headHull: THREE.Mesh | null;
   /** 0..1: how much of the arrow is drawn (the enter animation). */
   grow: number;
   stopGrow: () => void;
@@ -83,6 +86,7 @@ const arrow: ThreeComponent<ArrowProps, ArrowInstance> = {
       part,
       head,
       headKey: null,
+      headHull: null,
       grow: ctx.inTemplate ? 1 : 0,
       stopGrow: () => {},
       id: nextArrowId++,
@@ -147,12 +151,14 @@ const arrow: ThreeComponent<ArrowProps, ArrowInstance> = {
     part.root.userData.oui3NoEdges = true;
     applyPartCommon(part, { mat }, ctx, { mat: prevMat }, opacity === undefined ? {} : { opacity });
     head.material = part.mesh!.material;
+    syncHeadOutline(inst, ctx);
     applyGrow(inst);
     ctx.figure?.boundsChanged();
     ctx.loop.invalidate();
   },
   dispose(inst, ctx) {
     inst.stopGrow();
+    removeHeadOutline(inst, ctx);
     if (inst.headKey) ctx.geometries.release(inst.headKey);
     inst.headKey = null;
     disposePart(inst.part, ctx);
@@ -188,7 +194,24 @@ function curvedShaft(points: THREE.Vector3[], headLen: number) {
   return { path: new THREE.CatmullRomCurve3(samples, false, "centripetal"), dir };
 }
 
-/** Show the first `grow` fraction of the shaft; the head appears when the shaft is done. */
+function removeHeadOutline(inst: ArrowInstance, ctx: RenderContext): void {
+  if (!inst.headHull) return;
+  const key = inst.headHull.userData.oui3GeometryKey as string | undefined;
+  inst.headHull.removeFromParent();
+  if (key) ctx.geometries.release(`outline:${key}`);
+  inst.headHull = null;
+}
+
+function syncHeadOutline(inst: ArrowInstance, ctx: RenderContext): void {
+  const want = inst.head.visible && !!inst.headKey && inst.part.hull !== null;
+  const hullKey = inst.headHull?.userData.oui3GeometryKey as string | undefined;
+  if (inst.headHull && (!want || hullKey !== inst.headKey)) removeHeadOutline(inst, ctx);
+  if (want && !inst.headHull && inst.headKey) {
+    inst.headHull = attachOutline(inst.head, inst.headKey, ctx);
+  }
+}
+
+/** Show the first `grow` fraction of the shaft; the head and outlines appear when done. */
 function applyGrow(inst: ArrowInstance) {
   const geometry = inst.part.mesh?.geometry;
   if (geometry?.index) {
@@ -197,13 +220,16 @@ function applyGrow(inst: ArrowInstance) {
     const n = inst.grow >= 1 ? total : Math.floor((total * inst.grow) / 6) * 6;
     geometry.setDrawRange(0, n);
   }
-  inst.head.scale.setScalar(inst.grow >= 1 ? 1 : 0.001);
+  const done = inst.grow >= 1;
+  inst.head.scale.setScalar(done ? 1 : 0.001);
+  if (inst.part.hull) inst.part.hull.visible = done && !inst.part.entering;
+  if (inst.headHull) inst.headHull.visible = done && !inst.part.entering;
 }
 
 export const Arrow3D = defineComponent({
   name: "Arrow3D",
   props: arrowProps,
   description:
-    "A thick glowing arrow through 3D points [[x,y,z], …], head on the last point: data flow, airflow, thrust, force. options: r (thickness), opacity (see-through flow), curve (bend smoothly through the points).",
+    'A thick 3D arrow through points [[x,y,z], …], cone head on the last point: airflow, force, light, motion, data. Use solid "paint:#hex" for crisp ink-outlined CAD arrows, or "glow:#hex" for light/heat. options: r (thickness), opacity, curve (smooth spline).',
   component: arrow,
 });
