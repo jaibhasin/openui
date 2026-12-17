@@ -24,6 +24,7 @@ import type { ViewportRect } from "../gpu/backend";
 import { acquireSharedRenderer, type SharedRenderer } from "../gpu/sharedRenderer";
 import { defineComponent, type ThreeComponent } from "../library";
 import { prefersReducedMotion, tween } from "../loop/tween";
+import { createTypewriter, type Typewriter } from "../loop/typewriter";
 import type { RenderContext } from "../reconciler/context";
 import { fitCamera, measureParts } from "./autoFrame";
 import { createContactShadow, type ContactShadow } from "./contactShadow";
@@ -89,6 +90,8 @@ interface FigureInstance {
   shadow: ContactShadow;
   el: HTMLElement;
   titleEl: HTMLElement;
+  /** Types the title out while the reply streams. */
+  titleTyper: Typewriter;
   viewport: HTMLElement;
   handle: FigureHandle;
   shared: SharedRenderer;
@@ -233,6 +236,7 @@ const figure: ThreeComponent<FigureProps, FigureInstance> = {
     Object.assign(inst, {
       el,
       titleEl,
+      titleTyper: createTypewriter(ctx.loop, (text) => (titleEl.textContent = text)),
       viewport,
       handle,
       shared,
@@ -316,7 +320,7 @@ const figure: ThreeComponent<FigureProps, FigureInstance> = {
     const options = figureOptionsSchema.catch({}).parse(props.options ?? {});
     const prevOptions = figureOptionsSchema.catch({}).parse(prev.options ?? {});
 
-    inst.titleEl.textContent = props.title ?? "";
+    inst.titleTyper.set(props.title ?? "", ctx.view.isStreaming);
     inst.titleEl.hidden = !props.title;
 
     const height = clampHeight(options.height);
@@ -375,6 +379,7 @@ const figure: ThreeComponent<FigureProps, FigureInstance> = {
 
   dispose(inst) {
     inst.disposed = true;
+    inst.titleTyper.stop();
     inst.stopSpin();
     inst.cancelCameraTween();
     inst.unregister();

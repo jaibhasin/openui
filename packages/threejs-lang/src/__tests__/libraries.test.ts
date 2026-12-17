@@ -151,6 +151,30 @@ b = Node("B", [200, 10])`;
     );
   });
 
+  it("steers output to the mechanism, compact parts and big shapes first", () => {
+    expect(prompt).toContain("how the thing works");
+    expect(prompt).toMatch(/skip small details that don't make the explanation better/);
+    expect(prompt).toMatch(/Compact parts, fewer tokens/);
+    for (const part of ["Repeat(", "options.mirror", "Gear", "Helix", "Lathe"]) {
+      expect(prompt).toContain(part);
+    }
+    expect(prompt).toMatch(/Big shapes first/);
+    // No hard minimum that would push the model into padding a scene with filler parts.
+    expect(prompt).not.toContain("18–45");
+  });
+
+  it("the 3D examples write bodies first and callouts last", () => {
+    for (const example of promptOptions.examples!.filter((e) => e.includes("Figure("))) {
+      const lines = example.split("\n").slice(1);
+      const kind = (l: string) => /^\w+ = (\w+)\(/.exec(l)?.[1];
+      const callouts = new Set(["Label", "Arrow3D", "Flow", "Badge", "Note"]);
+      const firstCallout = lines.findIndex((l) => callouts.has(kind(l) ?? ""));
+      const parts = ["Box", "Cyl", "Sphere", "Torus", "Gear", "Helix", "Lathe", "Extrude", "Tube"];
+      const lastPart = lines.reduce((last, l, i) => (parts.includes(kind(l) ?? "") ? i : last), -1);
+      expect(firstCallout, example.split("\n")[0]).toBeGreaterThan(lastPart);
+    }
+  });
+
   it("the prompt includes the scene rules and the examples", () => {
     expect(prompt).toContain("y is up");
     expect(prompt).toContain("Vec3 means [x, y, z]");

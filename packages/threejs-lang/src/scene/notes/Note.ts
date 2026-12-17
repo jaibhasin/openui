@@ -15,6 +15,7 @@
  */
 import { z } from "zod/v4";
 import { defineComponent, type ThreeComponent } from "../../library";
+import { createTypewriter, type Typewriter } from "../../loop/typewriter";
 import type { RenderContext } from "../../reconciler/context";
 import { vec2Schema } from "../../sketch/Node";
 import { positionOnPaper, type PaperHandle } from "../../sketch/Paper";
@@ -82,15 +83,22 @@ export function placeFloating(f: Floating): void {
   // A plain layout: nothing to do, the element flows inline.
 }
 
-const note: ThreeComponent<NoteProps, Floating> = {
+/** A Note: a floating element whose text types out while the reply streams. */
+type NoteInstance = Floating & { typer: Typewriter };
+
+const note: ThreeComponent<NoteProps, NoteInstance> = {
   kind: "html",
   create(ctx) {
     const el = document.createElement("div");
     el.className = "oui3-note";
-    return createFloating(ctx, el);
+    const typer = createTypewriter(ctx.loop, (text) => {
+      el.textContent = text;
+      ctx.loop.invalidate();
+    });
+    return Object.assign(createFloating(ctx, el), { typer });
   },
   update(f, props, ctx) {
-    f.el.textContent = typeof props.text === "string" ? props.text : "";
+    f.typer.set(typeof props.text === "string" ? props.text : "", ctx.view.isStreaming);
     let color: NoteColor = "lemon";
     if (
       typeof props.color === "string" &&
@@ -105,6 +113,7 @@ const note: ThreeComponent<NoteProps, Floating> = {
   },
   dispose(f) {
     f.unsubscribe();
+    f.typer.stop();
   },
   node: (f) => f.el,
 };
