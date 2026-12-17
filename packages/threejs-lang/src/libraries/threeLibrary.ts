@@ -46,3 +46,34 @@ export const threeLibrary = createLibrary({
   functions: Object.values(extended.functions),
   root: extended.root,
 });
+
+/**
+ * The library the live/demo system prompt is generated from.
+ *
+ * Rendering still uses `threeLibrary`, so a program that mentions a table or a form still
+ * draws. The prompt the model sees does not teach those components: forms, tables, tabs, and
+ * sketch diagrams are removed here, and lang-core drops them from every parent union too.
+ * Pair it with `promptOptions`. Use `threeLibrary.prompt(fullPromptOptions)` when the recording
+ * has to show the rest of the spec.
+ */
+const SCENE_PROMPT_OMIT = [
+  "Card",
+  "Tag",
+  "Metric",
+  "Form",
+  "Input",
+  "Select",
+  "SelectItem",
+  "Table",
+  "Col",
+  "Tabs",
+  "Paper",
+  "Node",
+  "Arrow",
+  "Sketch",
+  "Photo",
+];
+
+export const scenePromptLibrary = threeLibrary.extend({
+  components: { remove: SCENE_PROMPT_OMIT },
+});

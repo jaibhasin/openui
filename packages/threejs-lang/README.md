@@ -32,9 +32,11 @@ peers: `pnpm add three zod`.
 ## Usage
 
 ```ts
-import { createRenderer, promptOptions, threeLibrary } from "@openuidev/threejs-lang";
+import { createRenderer, promptOptions, scenePromptLibrary, threeLibrary } from "@openuidev/threejs-lang";
 
-const systemPrompt = threeLibrary.prompt(promptOptions); // send this to your model
+// Scene prompt: Figure, shapes, and a short control set. Render with the full library.
+const systemPrompt = scenePromptLibrary.prompt(promptOptions);
+// Spec coverage (forms, tables, sketch diagrams): threeLibrary.prompt(fullPromptOptions)
 
 const r = createRenderer(document.getElementById("reply")!, {
   library: threeLibrary,
@@ -136,8 +138,10 @@ inside it, and put the layers in a `Group` with `options.explode` bound to a Sli
 | Sketch    | `text, at, size?`                                       | `Sketch("cached here", [320, 200])`                                |
 | Photo     | `source, caption?, tilt?`                               | `Photo("espresso machine portafilter", "The real part", -2)`       |
 
-The full signatures and descriptions are what `threeLibrary.prompt(promptOptions)` puts in the
-model's system prompt; `threeLibrary.toSpec()` returns them as data.
+The full signatures and descriptions are what `threeLibrary.prompt(fullPromptOptions)` puts in
+the model's system prompt. Live demos send `scenePromptLibrary.prompt(promptOptions)` instead,
+so the model is not taught tables, forms, or sketch diagrams. `threeLibrary.toSpec()` returns
+the full library as data.
 
 ## How it works
 

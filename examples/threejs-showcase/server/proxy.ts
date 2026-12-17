@@ -3,28 +3,30 @@
  * back as text/plain chunks. The browser never sees the API key; it stays in this process.
  *
  *   ANTHROPIC_API_KEY   the key (or an `ant auth login` profile; see the README)
- *   THREEJS_MODEL       the model (default claude-opus-5-5)
- *   THREEJS_EFFORT      low | medium | high (default medium)
+ *   THREEJS_MODEL       the model (default claude-opus-5-5). A faster model is better for a live ask.
+ *   THREEJS_EFFORT      low | medium | high (default low — first text arrives sooner)
  *   PORT                default 8787 (vite proxies /api here in dev)
  *
- * The system prompt is the library's own: threeLibrary.prompt(promptOptions), so the model is
- * taught exactly the components the renderer has.
+ * The system prompt is the scene prompt: scenePromptLibrary.prompt(promptOptions). That teaches
+ * the Figure, the shapes, and a short control set. The renderer is still the full threeLibrary,
+ * so a table or a form in a reply still draws. Spec-coverage recordings use
+ * threeLibrary.prompt(fullPromptOptions) instead.
  *
  * Every finished reply is also saved to recordings/live/ as a replayable recording (saveReply).
  *
  * Run: pnpm --filter threejs-showcase proxy   (builds the package, then starts this file)
  */
 import Anthropic from "@anthropic-ai/sdk";
-import { promptOptions, threeLibrary } from "@openuidev/threejs-lang";
+import { promptOptions, scenePromptLibrary } from "@openuidev/threejs-lang";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
 
 const MODEL = process.env.THREEJS_MODEL || "claude-opus-5-5";
-const EFFORT = (process.env.THREEJS_EFFORT || "medium") as "low" | "medium" | "high";
+const EFFORT = (process.env.THREEJS_EFFORT || "low") as "low" | "medium" | "high";
 const PORT = Number(process.env.PORT) || 8787;
 
-const SYSTEM = threeLibrary.prompt(promptOptions);
+const SYSTEM = scenePromptLibrary.prompt(promptOptions);
 /** Where finished replies are saved (see saveReply). Trailing slash: file names resolve inside it. */
 const SAVE_DIR = new URL("../recordings/live/", import.meta.url);
 const client = new Anthropic();
@@ -110,7 +112,8 @@ async function generate(req: IncomingMessage, res: ServerResponse): Promise<void
 
   const stream = client.beta.messages.stream({
     model: MODEL,
-    max_tokens: 64000,
+    // A scene is a few dozen statements. 16k stops a runaway reply without clipping a real one.
+    max_tokens: 16000,
     output_config: { effort: EFFORT },
     // If a safety classifier declines, the API re-runs the request on its recommended fallback
     // model instead of returning an empty refusal.

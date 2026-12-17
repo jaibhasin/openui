@@ -44,10 +44,10 @@ export type { GpuBackend, ViewportRect } from "./gpu/backend";
 // The content components (Stack, Card, Form, Tabs, Figure, Group, Repeat, Paper) are exported
 // from here, with their exact child unions, rather than the loose versions in their modules.
 
-export { promptOptions } from "./libraries/promptOptions";
+export { fullPromptOptions, promptOptions } from "./libraries/promptOptions";
 export { Figure, Group, Paper, Repeat, sceneLibrary } from "./libraries/sceneLibrary";
 export { slotted } from "./libraries/slotted";
-export { threeLibrary } from "./libraries/threeLibrary";
+export { scenePromptLibrary, threeLibrary } from "./libraries/threeLibrary";
 export { Card, Form, Stack, Tabs, uiLibrary } from "./libraries/uiLibrary";
 
 // ─── Scene ───

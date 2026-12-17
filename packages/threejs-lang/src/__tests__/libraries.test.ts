@@ -2,9 +2,9 @@
 import { createParser } from "@openuidev/lang-core";
 import { describe, expect, it } from "vitest";
 import specText from "../../../../spec/fixtures/1.0/library.json?raw";
-import { promptOptions } from "../libraries/promptOptions";
+import { fullPromptOptions, promptOptions } from "../libraries/promptOptions";
 import { sceneLibrary } from "../libraries/sceneLibrary";
-import { threeLibrary } from "../libraries/threeLibrary";
+import { scenePromptLibrary, threeLibrary } from "../libraries/threeLibrary";
 import { uiLibrary } from "../libraries/uiLibrary";
 import { parseMaterial } from "../scene/materials";
 
@@ -95,10 +95,41 @@ describe("uiLibrary", () => {
 });
 
 describe("threeLibrary", () => {
-  const prompt = threeLibrary.prompt(promptOptions);
+  const scenePrompt = scenePromptLibrary.prompt(promptOptions);
+  const fullPrompt = threeLibrary.prompt(fullPromptOptions);
 
-  it("teaches both libraries", () => {
-    for (const s of ["Figure(", "Box(", "Paper(", "Node(", "Stack("]) expect(prompt).toContain(s);
+  it("the scene prompt teaches the figure and a short control set", () => {
+    for (const s of [
+      "Figure(",
+      "Box(",
+      "Lathe(",
+      "Group(",
+      "Repeat(",
+      "Label(",
+      "Arrow3D(",
+      "Flow(",
+      "Stack(",
+      "Text(",
+      "Button(",
+      "Slider(",
+      "Toggle(",
+    ]) {
+      expect(scenePrompt).toContain(s);
+    }
+    for (const s of ["Table(", "Form(", "Select(", "Tabs(", "Card(", "Paper(", "Node(", "Photo("]) {
+      expect(scenePrompt).not.toContain(s);
+    }
+    expect(scenePrompt).not.toContain("Shape toolkit:");
+    expect(scenePrompt).toContain("at most four Labels");
+    expect(scenePrompt).not.toContain("4–6");
+  });
+
+  it("the full prompt still teaches both libraries", () => {
+    for (const s of ["Figure(", "Box(", "Paper(", "Node(", "Stack(", "Table(", "Form("]) {
+      expect(fullPrompt).toContain(s);
+    }
+    expect(fullPrompt).toContain("Pattern — a sketch diagram");
+    expect(fullPrompt).not.toContain("Shape toolkit:");
   });
 
   it("uses no reserved name for a component or action", () => {
@@ -133,49 +164,54 @@ b = Node("B", [200, 10])`;
   it("every worked example parses with no errors, and uses real materials", () => {
     for (const example of promptOptions.examples!) {
       const code = example.split("\n").slice(1).join("\n");
-      expect(errorsOf(threeLibrary, code), example.split("\n")[0]).toEqual([]);
+      expect(errorsOf(scenePromptLibrary, code), example.split("\n")[0]).toEqual([]);
       for (const m of code.matchAll(/"((?:paint|glow|wire):#[0-9A-Fa-f]{6}|[a-z]+)"/g)) {
         const spec = m[1]!;
         // Only check strings in material position: presets are bare lowercase words.
         if (/^(paint|glow|wire):/.test(spec)) expect(parseMaterial(spec), spec).toBeTruthy();
       }
     }
+    for (const example of fullPromptOptions.examples!) {
+      const code = example.split("\n").slice(1).join("\n");
+      expect(errorsOf(threeLibrary, code), example.split("\n")[0]).toEqual([]);
+    }
   });
 
   it("shows each part's own options, keeping the argument order", () => {
-    expect(prompt).toMatch(
+    expect(scenePrompt).toMatch(
       /Cyl\(r\?: number, h\?: number, at\?: Vec3, mat\?: string, options\?: \{[^}]*axis\?: "x" \| "y" \| "z", rTop\?: number/,
     );
-    expect(prompt).toMatch(
+    expect(scenePrompt).toMatch(
       /Lathe\(profile: Vec2\[\], at\?: Vec3, mat\?: string, options\?: \{axis\?:/,
     );
   });
 
   it("steers output to the mechanism, compact parts and big shapes first", () => {
-    expect(prompt).toContain("how it works");
-    expect(prompt).toMatch(/skip small details that don't make the explanation better/);
-    expect(prompt).toMatch(/Compact parts, fewer tokens/);
+    expect(scenePrompt).toContain("how it works");
+    expect(scenePrompt).toMatch(/skip small details that don't make the explanation better/);
+    expect(scenePrompt).toMatch(/Compact parts, fewer tokens/);
     for (const part of ["Repeat(", "options.mirror", "Gear", "Helix", "Lathe"]) {
-      expect(prompt).toContain(part);
+      expect(scenePrompt).toContain(part);
     }
-    expect(prompt).toMatch(/Big shapes first/);
+    expect(scenePrompt).toMatch(/Big shapes first/);
     // No hard minimum that would push the model into padding a scene with filler parts.
-    expect(prompt).not.toContain("18–45");
+    expect(scenePrompt).not.toContain("18–45");
   });
 
   it("is general: no worked scene of a real subject, and guidance names no particular object", () => {
     // The patterns use placeholder text in their titles and labels.
-    for (const example of promptOptions.examples!) {
+    for (const example of [...promptOptions.examples!, ...fullPromptOptions.examples!]) {
       for (const m of example.matchAll(/(?:Figure|Paper|Label\(\w+,|Node)\("([^"]*)"/g)) {
         expect(m[1], example.split("\n")[0]).toMatch(/^<.*>$/);
       }
     }
     // Spot-check that the rules are not tuned to one kind of subject.
     for (const word of ["lens", "motor", "turbine", "propeller", "escapement", "phone"]) {
-      expect(prompt.toLowerCase()).not.toContain(word);
+      expect(scenePrompt.toLowerCase()).not.toContain(word);
+      expect(fullPrompt.toLowerCase()).not.toContain(word);
     }
     for (const kind of ["living things", "buildings", "vehicles", "scientific", "everyday"]) {
-      expect(prompt).toContain(kind);
+      expect(scenePrompt).toContain(kind);
     }
   });
 
@@ -191,10 +227,12 @@ b = Node("B", [200, 10])`;
     }
   });
 
-  it("the prompt includes the scene rules and the examples", () => {
-    expect(prompt).toContain("y is up");
-    expect(prompt).toContain("Vec3 means [x, y, z]");
-    expect(prompt).toContain("Pattern — a sketch diagram");
+  it("the scene prompt includes the scene rules and three structures", () => {
+    expect(scenePrompt).toContain("y is up");
+    expect(scenePrompt).toContain("Vec3 means [x, y, z]");
+    expect(scenePrompt).toContain("Pattern — a stacked machine");
+    expect(scenePrompt).toContain("Pattern — a long horizontal process");
+    expect(scenePrompt).not.toContain("Pattern — a sketch diagram");
   });
 });
 
