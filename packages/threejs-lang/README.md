@@ -1,6 +1,206 @@
 # @openuidev/threejs-lang
 
 A framework-free renderer that streams [OpenUI Lang](https://openui.com) into lit three.js scenes,
-2D sketch diagrams, photos and HTML UI controls.
+2D sketch diagrams, photos and HTML UI controls. A model writes a short program; this package draws
+it while the program is still arriving, updating parts in place rather than redrawing the page.
 
-Work in progress — see `docs/superpowers/specs/2026-12-16-threejs-renderer-design.md`.
+```
+model reply (streaming)        ──▶  createRenderer(...).update(text, isStreaming)
+root = Stack([title, fig])          ┌───────────────────────────────┐
+fig = Figure("Fan", [hub, …])       │  Text heading                 │  HTML layer (CSS flexbox)
+hub = Cyl(0.1, 0.3, …, "alu")       │  ┌─ Figure ────────────────┐  │
+blades = Repeat(blade, 5, …)        │  │   lit 3D parts + Labels │  │  WebGL (one shared canvas)
+…                                   │  └─────────────────────────┘  │
+                                    │  [Slider]  [Toggle]  [Button] │  HTML controls
+                                    └───────────────────────────────┘
+```
+
+## Install (from the fork)
+
+The package isn't on npm yet. Build it from the fork's `feat/threejs-lang` branch:
+
+```sh
+git clone -b feat/threejs-lang https://github.com/jaibhasin/openui.git
+cd openui && pnpm install
+pnpm --filter @openuidev/threejs-lang build     # writes packages/threejs-lang/dist
+```
+
+Inside this monorepo, depend on it with `"@openuidev/threejs-lang": "workspace:*"`. In another
+project, point at the built folder (`pnpm add file:../openui/packages/threejs-lang`) and add the
+peers: `pnpm add three zod`.
+
+## Usage
+
+```ts
+import { createRenderer, promptOptions, threeLibrary } from "@openuidev/threejs-lang";
+
+const systemPrompt = threeLibrary.prompt(promptOptions); // send this to your model
+
+const r = createRenderer(document.getElementById("reply")!, {
+  library: threeLibrary,
+  onAction: (e) => console.log(e.type, e.params), // @ToAssistant, @OpenUrl, …
+});
+for await (const text of streamFromYourModel(systemPrompt)) r.update(text, true); // full text so far
+r.update(finalText, false); // once more when the reply ends
+// later: r.dispose();
+```
+
+Other options of `createRenderer(container, options)`:
+
+| Option                                                  | What it does                                                                                                                          |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `library`                                               | `threeLibrary` (everything), `uiLibrary` (HTML only), `sceneLibrary` (a Figure root), or your own from `createLibrary` / `.extend()`. |
+| `toolProvider`                                          | The tools `Query` / `Mutation` call (an object of async functions, or an MCP client).                                                 |
+| `initialState`                                          | Starting values for `$variables`.                                                                                                     |
+| `onAction`, `onStateUpdate`, `onError`, `onParseResult` | Passed straight to lang-core's runtime. `onError` also gets unknown components and bad props.                                         |
+| `resolveImage`                                          | `(phrase) => Promise<url>` for `Photo("desk fan")`. Without it a Photo shows a placeholder.                                           |
+| `gpu`                                                   | The WebGL backend; tests pass `createNoopBackend()`.                                                                                  |
+| `fontUrl`                                               | The hand-drawn font's stylesheet; `null` loads none.                                                                                  |
+
+**Theming:** everything sits under `.openui-three-root`; override the CSS variables there
+(`--oui3-bg`, `--oui3-ink`, `--oui3-paper`, `--oui3-sky`, `--oui3-mint`, `--oui3-peach`,
+`--oui3-lilac`, `--oui3-lemon`, `--oui3-font-hand`, `--oui3-font-ui`, `--oui3-radius`, …).
+
+## Components
+
+`threeLibrary` has 36 components. Arguments are positional; `?` marks an optional one. `Vec3` is
+`[x, y, z]` in metres with y up; `Vec2` is `[x, y]`. Every 3D part shares the same `options`:
+`{rotate (degrees), scale, bevel, name, hidden, opacity, pulse, outline}`.
+
+**Layout and display (HTML)**
+
+| Component | Arguments                                 | Example                                                      |
+| --------- | ----------------------------------------- | ------------------------------------------------------------ |
+| Stack     | `children[], direction?`                  | `root = Stack([title, fig, controls])`                       |
+| Card      | `title, children?[]`                      | `Card("Specs", [weight, table])`                             |
+| Tabs      | `items[{value, label, children}], value?` | `Tabs([{value: "a", label: "Specs", children: [m1]}], $tab)` |
+| Text      | `text, variant?`                          | `Text("How a jet engine works", "heading")`                  |
+| Tag       | `text, color?`                            | `Tag("in stock", "green")`                                   |
+| Metric    | `label, value`                            | `Metric("Weight (g)", 171)`                                  |
+| Table     | `columns[]`                               | `Table([Col("Part", names), Col("Grams", grams)])`           |
+| Col       | `label, data?[]`                          | `Col("Part", ["Lens", "Sensor"])`                            |
+
+**Forms and controls (HTML)**
+
+| Component  | Arguments                                 | Example                                                                    |
+| ---------- | ----------------------------------------- | -------------------------------------------------------------------------- |
+| Form       | `name, children[]`                        | `Form("note", [field, save])`                                              |
+| Input      | `name, placeholder?, value?, rules?`      | `Input("email", "you@example.com", $email, {required: true, email: true})` |
+| Select     | `name, items[], value?`                   | `Select("size", [s, m], $size)`                                            |
+| SelectItem | `value, label`                            | `SelectItem("m", "Medium")`                                                |
+| Slider     | `name, min?, max?, step?, value?, label?` | `Slider("explode", 0, 1, 0.01, $explode, "Explode")`                       |
+| Toggle     | `name, label, value?`                     | `Toggle("showCase", "Show case", $showCase)`                               |
+| Button     | `label, action?, variant?, share?`        | `Button("Reset", @Reset($explode), "secondary")`                           |
+
+**3D figure, shapes and assemblies**
+
+| Component | Arguments                                                               | Example                                                                       |
+| --------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Figure    | `title?, children[], options?{tilt, spin, height, background, outline}` | `Figure("Desk fan", [fan, lHub], {height: 320, tilt: 25})`                    |
+| Box       | `size?, at?, mat?, options?, onClick?`                                  | `Box([1.6, 0.06, 1], [0, 0, 0], "paint:#2F6B3A")`                             |
+| Cyl       | `r?, h?, at?, mat?, options?{axis, rTop, segments, …}, onClick?`        | `Cyl(0.02, 0.12, [0, 0.09, 0.4], "gold")`                                     |
+| Sphere    | `r?, at?, mat?, options?, onClick?`                                     | `Sphere(0.07, [0, 0, 0], "chrome")`                                           |
+| Torus     | `r?, tube?, at?, mat?, options?, onClick?` (flat in x–z)                | `Torus(0.4, 0.02, [0, 0, 0], "steel", {rotate: [90, 0, 0]})`                  |
+| Plane     | `size?(Vec2), at?, mat?, options?, onClick?`                            | `Plane([2, 2], [0, 0, 0], "ceramic")`                                         |
+| Tube      | `points[], radius?, at?, mat?, options?, onClick?`                      | `Tube([[0, 0, 0], [0, 0.6, 0], [0.3, 0.9, 0]], 0.02, [0, 0, 0], "chrome")`    |
+| Lathe     | `profile[](Vec2 r,y), at?, mat?, options?{axis, segments, …}, onClick?` | `Lathe([[0, 0], [0.3, 0], [0.08, 0.09]], [0, 0, 0], "black")`                 |
+| Extrude   | `outline[](Vec2), depth?, at?, mat?, options?, onClick?`                | `Extrude([[0, 0], [0.2, -0.05], [0.2, 0.05]], 0.01, [0, 0, 0], "plastic")`    |
+| Group     | `children[], at?, options?{spin, spinAxis, explode, …}, onClick?`       | `Group([pcb, chip], [0, 0, 0], {explode: $explode})`                          |
+| Repeat    | `part, count, layout?{ring \| line}, at?, options?`                     | `Repeat(blade, 5, {ring: {radius: 0.17, axis: "z"}}, [0, 0, 0], {spin: 1.5})` |
+
+Materials (`mat`) are presets — `alu`, `steel`, `chrome`, `black`, `plastic`, `rubber`, `glass`,
+`gold`, `copper`, `ceramic` — `paint:#hex`, `glow:#hex` for lit-up parts, or `wire:#hex` for a wireframe.
+
+**Callouts and motion (inside a Figure)**
+
+| Component | Arguments                                      | Example                                                   |
+| --------- | ---------------------------------------------- | --------------------------------------------------------- |
+| Label     | `target, text, options?{side}`                 | `Label(chip, "processor")`                                |
+| Arrow3D   | `points[], mat?, options?{r}`                  | `Arrow3D([[-0.2, 1.2, 0], [0.4, 1.05, 0]])`               |
+| Flow      | `path[], color?, options?{speed, count, size}` | `Flow([[0, 0, 0.1], [0, 0, 0.9]], "#7FB7E6")`             |
+| Note      | `text, at(Vec3 or Vec2), color?`               | `Note("air flows out the front", [0.7, 1.1, 0.3], "sky")` |
+| Badge     | `n, at(Vec3 or Vec2)`                          | `Badge(1, [0.2, 0.3, 0])`                                 |
+
+**Sketch diagrams and photos**
+
+| Component | Arguments                                               | Example                                                                     |
+| --------- | ------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Paper     | `title?, heading?, children[], options?{width, height}` | `Paper("Request path", "What happens when you press play", [app, cdn, a1])` |
+| Node      | `text, at, size?, tone?`                                | `Node("CDN", [300, 120], [120, 60], "mint")`                                |
+| Arrow     | `from (Vec2 or Node), to, tone?`                        | `Arrow(app, cdn, "ink")`                                                    |
+| Sketch    | `text, at, size?`                                       | `Sketch("cached here", [320, 200])`                                         |
+| Photo     | `source, caption?, tilt?`                               | `Photo("raspberry pi camera module", "The real part", -2)`                  |
+
+The full signatures and descriptions are what `threeLibrary.prompt(promptOptions)` puts in the
+model's system prompt; `threeLibrary.toSpec()` returns them as data.
+
+## How it works
+
+```
+update(text) ─▶ lang-core runtime ─▶ element tree ─▶ reconciler ─▶ three layers
+                (parse, $state,       (componentId,   keyed diff:     ├─ html:     DOM in a CSS flex layout
+                 Query, actions)       props, partial) create /        ├─ object3d: meshes in each Figure's scene
+                                                       update in place ├─ svg:      Paper diagrams
+                                                       / dispose       └─ CSS2D labels anchored to 3D parts
+```
+
+- **Reconciler** (`src/reconciler`). Each `update()` renders the program and walks the tree. Nodes
+  are matched to mounted instances by `componentId` within their parent, so a line that keeps
+  streaming updates the same mesh rather than making a new one. Repeated ids (from `@Each`) get an
+  occurrence suffix. Unchanged nodes are skipped (`rendersSame`). New nodes play a short
+  scale-and-fade, and removed ones are disposed. A component that throws keeps its last good
+  instance and reports the error (an error boundary).
+- **Layers**. A component says where it lives: `html` (normal DOM), `object3d` (a three.js
+  object in the nearest Figure's scene), or `svg` (a Paper). HTML placed inside a Figure, such as
+  a Label, Note or Card, is anchored to 3D with `CSS2DObject`.
+- **One shared WebGL renderer**. Every Figure on the page, from every `createRenderer`, draws into
+  one fixed, transparent canvas through its own scissored viewport. A chat with many replies
+  therefore uses a single WebGL context. Figures out of view are skipped. The canvas redraws on
+  scroll and resize, and is clipped to the Figure's scrolling ancestor.
+- **On-demand frames**. A frame is drawn only after a change or while something animates (spin,
+  flow, enter animations, camera easing), so an idle page costs nothing. Motion respects
+  `prefers-reduced-motion`.
+- **Auto-framing**. The camera eases to fit the growing scene's bounding sphere from a
+  three-quarter view. The user can orbit once the reply has finished streaming.
+
+## Known limits
+
+- A popup that opens over a Figure (a Select's list, for example) draws under its 3D, because the
+  shared canvas sits above the page.
+- The 3D can trail a fast scroll by one frame.
+- Auto-framing fits a bounding sphere with a 25% margin, so wide, flat scenes look small. This
+  keeps the camera from jumping as parts arrive and leaves room for labels.
+- `Photo` needs a host `resolveImage`; the example's one uses Wikimedia Commons.
+
+## Spec coverage
+
+What spec §5.8 asks the example to show, and where each one is. The samples are in
+[`examples/threejs-showcase/recordings`](../../examples/threejs-showcase/recordings). The
+spec-fixture tests (`src/__tests__/spec-fixtures.test.ts`) also render every program in
+`spec/fixtures/1.0`.
+
+| Feature                                                       | Shown in                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Streaming, forward references                                 | every sample ([dev-sample](../../examples/threejs-showcase/recordings/dev-sample.json))                                                                                                                                                                                         |
+| `$state` with `@Set` / `@Reset`                               | [dev-tools](../../examples/threejs-showcase/recordings/dev-tools.json) (`@Set`), [dev-coverage](../../examples/threejs-showcase/recordings/dev-coverage.json) (`@Reset`)                                                                                                        |
+| `$binding` on Input, Slider, Toggle driving 3D                | [dev-tools](../../examples/threejs-showcase/recordings/dev-tools.json) (Input), [dev-ui-3d](../../examples/threejs-showcase/recordings/dev-ui-3d.json) and [dev-coverage](../../examples/threejs-showcase/recordings/dev-coverage.json) (Slider → `explode`, Toggle → `hidden`) |
+| `@ToAssistant`, `@OpenUrl`, `@Run`, `Action([...])`           | [dev-coverage](../../examples/threejs-showcase/recordings/dev-coverage.json) (`@ToAssistant`, `@OpenUrl`, `Action`), [dev-tools](../../examples/threejs-showcase/recordings/dev-tools.json) (`@Run`)                                                                            |
+| A 3D part with `onClick`                                      | [dev-coverage](../../examples/threejs-showcase/recordings/dev-coverage.json) (tap the chip)                                                                                                                                                                                     |
+| Forms with validation                                         | [dev-tools](../../examples/threejs-showcase/recordings/dev-tools.json) (an empty note is blocked)                                                                                                                                                                               |
+| `Query` (loading, then data) and `Mutation`                   | [dev-tools](../../examples/threejs-showcase/recordings/dev-tools.json)                                                                                                                                                                                                          |
+| `@Each` generating repeated parts                             | [dev-coverage](../../examples/threejs-showcase/recordings/dev-coverage.json) (gold pins)                                                                                                                                                                                        |
+| Incremental edit with `mergeStatements`                       | the example's **Patch** box ([`src/edits.ts`](../../examples/threejs-showcase/src/edits.ts))                                                                                                                                                                                    |
+| Error recovery (unknown component reported, the rest renders) | [dev-coverage](../../examples/threejs-showcase/recordings/dev-coverage.json) (`Sparkline`)                                                                                                                                                                                      |
+
+The other shapes, callouts and Photo are in
+[dev-gallery](../../examples/threejs-showcase/recordings/dev-gallery.json) and
+[dev-sketch](../../examples/threejs-showcase/recordings/dev-sketch.json).
+
+## Development
+
+```sh
+pnpm --filter @openuidev/threejs-lang test
+pnpm --filter @openuidev/threejs-lang run ci   # lint, format, tests, typecheck
+```
+
+Use `run ci`: a bare `pnpm --filter … ci` runs pnpm's own `ci` command instead of the script.
