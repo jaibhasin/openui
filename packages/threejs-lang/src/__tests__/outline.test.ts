@@ -107,3 +107,48 @@ describe("ink outline", () => {
     expect(width).toBeCloseTo(0.012, 4);
   });
 });
+
+describe("ghost shells and see-through parts", () => {
+  const edgesOf = (mesh: THREE.Mesh) =>
+    mesh.children.filter((c) => c.name === "edges") as THREE.LineSegments[];
+
+  it('a "ghost" part is see-through, has no hull, and draws its edges in its own shade', () => {
+    h = mount(lib);
+    h.update('root = Figure("t", [b])\nb = Box([1,1,1], [0,0,0], "ghost:#5E8DB5")');
+    const mesh = h.meshes()[0]!;
+    const material = mesh.material as THREE.MeshPhysicalMaterial;
+    expect(material.transparent).toBe(true);
+    expect(material.opacity).toBeLessThan(0.5);
+    expect(material.depthWrite).toBe(false);
+    expect(hullsOf(mesh)).toHaveLength(0);
+    const [edges] = edgesOf(mesh);
+    expect(edges).toBeDefined();
+    expect(edges!.userData.oui3NoBounds).toBe(true);
+    // Darker than the tint, but still a blue.
+    const c = (edges!.material as THREE.LineBasicMaterial).color;
+    expect(c.b).toBeGreaterThan(c.r);
+    expect(c.getHSL({ h: 0, s: 0, l: 0 }).l).toBeLessThan(
+      material.color.getHSL({ h: 0, s: 0, l: 0 }).l,
+    );
+  });
+
+  it("a part faded with opacity swaps its hull for edges, and back", () => {
+    h = mount(lib);
+    const text = (opacity: number) =>
+      `root = Figure("t", [b])\nb = Box([1,1,1], [0,0,0], "alu", {opacity: ${opacity}})`;
+    h.update(text(0.3));
+    const mesh = h.meshes()[0]!;
+    expect(hullsOf(mesh)).toHaveLength(0);
+    expect(edgesOf(mesh)).toHaveLength(1);
+    h.update(text(1));
+    expect(hullsOf(mesh)).toHaveLength(1);
+    expect(edgesOf(mesh)).toHaveLength(0);
+  });
+
+  it('"ghost" alone is a grey ghost', async () => {
+    const { parseMaterial } = await import("../scene/materials");
+    expect(parseMaterial("ghost")).toEqual({ kind: "ghost", color: "#b8c4cf" });
+    expect(parseMaterial("Ghost:#ABC")).toEqual({ kind: "ghost", color: "#aabbcc" });
+    expect(parseMaterial("ghost:blue")).toBeNull();
+  });
+});

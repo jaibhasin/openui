@@ -176,6 +176,8 @@ export interface PartInstance {
   mesh: THREE.Mesh | null;
   /** The outline hull under `mesh`, when outlines apply. */
   hull: THREE.Mesh | null;
+  /** Feature-edge lines drawn on see-through parts (ghost shells), in place of the hull. */
+  edges: THREE.LineSegments | null;
   /** Current geometry key in the cache (released on change and dispose). */
   geometryKey: string | null;
   /** The shared material from the cache, before any per-part tweak. */
@@ -208,6 +210,7 @@ export function createPart(component: string, mesh: THREE.Mesh | null): PartInst
     root,
     mesh,
     hull: null,
+    edges: null,
     geometryKey: null,
     baseMaterial: null,
     ownMaterial: null,
@@ -386,7 +389,7 @@ export function refreshMaterial(part: PartInstance): void {
   if (part.root.userData.oui3DoubleSide) own.side = THREE.DoubleSide;
   own.transparent = alpha < 1 || base.transparent;
   own.opacity = alpha * base.opacity;
-  own.depthWrite = alpha >= 1;
+  own.depthWrite = alpha >= 1 && base.depthWrite;
   own.needsUpdate = true;
   mesh.material = own;
 }
@@ -395,6 +398,7 @@ export function refreshMaterial(part: PartInstance): void {
 export function syncOutline(part: PartInstance, ctx: RenderContext): void {
   const mesh = part.mesh;
   if (!mesh) return;
+  syncEdges(part, ctx);
   const want = outlineApplies(part, ctx.figure);
   const key = part.geometryKey;
   const hullKey = part.hull?.userData.oui3GeometryKey as string | undefined;
@@ -409,12 +413,72 @@ export function syncOutline(part: PartInstance, ctx: RenderContext): void {
   }
 }
 
+/**
+ * See-through parts can't use the ink hull (it would show through them), but a ghosted shell
+ * with no lines at all disappears. Like a cutaway illustration, we draw its feature edges
+ * instead: the lines where faces meet at an angle (EdgesGeometry), in a darker shade of the
+ * part's own colour.
+ */
+function syncEdges(part: PartInstance, ctx: RenderContext): void {
+  const mesh = part.mesh!;
+  const want = edgesApply(part, ctx.figure);
+  const key = part.geometryKey;
+  const edgesKey = part.edges?.userData.oui3GeometryKey as string | undefined;
+  if (part.edges && (!want || edgesKey !== key)) removeEdges(part, ctx);
+  if (want && !part.edges && key) {
+    const source = mesh.geometry;
+    const geometry = ctx.geometries.get(`edges:${key}`, () => new THREE.EdgesGeometry(source, 25));
+    const material = new THREE.LineBasicMaterial({
+      transparent: true,
+      opacity: 0.6,
+      depthWrite: false,
+    });
+    const edges = new THREE.LineSegments(geometry, material);
+    edges.name = "edges";
+    edges.raycast = () => {};
+    edges.userData.oui3NoBounds = true;
+    edges.userData.oui3GeometryKey = key;
+    edges.visible = !part.entering;
+    mesh.add(edges);
+    part.edges = edges;
+  }
+  if (part.edges) {
+    // A darker shade of the part's colour (ink when it has none), kept in step with its material.
+    const base = (part.baseMaterial as THREE.MeshStandardMaterial | null)?.color;
+    const colour = (part.edges.material as THREE.LineBasicMaterial).color;
+    colour.set(EDGE_INK);
+    if (base) colour.lerp(base, 0.45);
+  }
+}
+
+const EDGE_INK = new THREE.Color("#2b2a28");
+
+function removeEdges(part: PartInstance, ctx: RenderContext): void {
+  const edges = part.edges;
+  if (!edges) return;
+  const key = edges.userData.oui3GeometryKey as string | undefined;
+  edges.removeFromParent();
+  (edges.material as THREE.Material).dispose();
+  if (key) ctx.geometries.release(`edges:${key}`);
+  part.edges = null;
+}
+
+function edgesApply(part: PartInstance, figure: FigureHandle | null): boolean {
+  if (part.root.userData.oui3NoOutline) return false;
+  if (!figure || !figure.outline.enabled || part.options.outline === false) return false;
+  const kind = part.baseMaterial?.userData.oui3Kind;
+  if (kind === "ghost") return true;
+  if (kind === "glow" || kind === "wire") return false;
+  if (part.baseMaterial?.userData.oui3Preset === "glass") return false;
+  return part.opacity < 1;
+}
+
 function outlineApplies(part: PartInstance, figure: FigureHandle | null): boolean {
   if (part.root.userData.oui3NoOutline) return false;
   if (!figure || !figure.outline.enabled || part.options.outline === false) return false;
   if (part.opacity < 1) return false;
   const kind = part.baseMaterial?.userData.oui3Kind;
-  if (kind === "glow" || kind === "wire") return false;
+  if (kind === "glow" || kind === "wire" || kind === "ghost") return false;
   if (part.baseMaterial?.userData.oui3Preset === "glass") return false;
   return true;
 }
@@ -451,6 +515,7 @@ export function enterAnimation(part: PartInstance, ctx: RenderContext): void {
       if (target) part.root.scale.copy(target);
       refreshMaterial(part);
       if (part.hull) part.hull.visible = true;
+      if (part.edges) part.edges.visible = true;
       ctx.loop.invalidate();
     },
   });
@@ -468,6 +533,7 @@ export function disposePart(part: PartInstance, ctx: RenderContext): void {
     if (hullKey) ctx.geometries.release(`outline:${hullKey}`);
     part.hull = null;
   }
+  removeEdges(part, ctx);
   if (part.geometryKey) ctx.geometries.release(part.geometryKey);
   part.geometryKey = null;
   part.ownMaterial?.dispose();

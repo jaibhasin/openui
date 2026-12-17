@@ -49,11 +49,14 @@ const PRESET_NAMES = [
   "ceramic",
 ] as const;
 
+/** The default ghost tint: a cool grey. `"ghost"` alone means `"ghost:#b8c4cf"`. */
+const GHOST_DEFAULT = "#b8c4cf";
+
 type PresetName = (typeof PRESET_NAMES)[number];
 
 /** The result of parsing a material spec string. `null` means "not a valid spec". */
 export type ParsedMaterial = {
-  kind: "preset" | "paint" | "glow" | "wire";
+  kind: "preset" | "paint" | "glow" | "wire" | "ghost";
   name?: string;
   color?: string;
 } | null;
@@ -82,6 +85,24 @@ const PRESETS: Record<PresetName, THREE.MeshPhysicalMaterialParameters> = {
   ceramic: { color: "#f6f3ec", metalness: 0, roughness: 0.25, clearcoat: 0.6 },
 };
 
+/**
+ * A ghost is a see-through shell: the outer casing of a cutaway, so the parts inside show. It
+ * is faintly tinted, lets most light through (opacity 0.2), never hides what is behind it
+ * (depthWrite off) and shows both its faces. The part also draws its feature edges (common.ts),
+ * which is what keeps the shell readable.
+ */
+function ghostParams(color: string): THREE.MeshPhysicalMaterialParameters {
+  return {
+    color,
+    metalness: 0,
+    roughness: 0.35,
+    transparent: true,
+    opacity: 0.2,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  };
+}
+
 const HEX_RE = /^#([0-9a-f]{3}|[0-9a-f]{6})$/;
 
 /** Normalise `#rgb` / `#rrggbb` (any case) to lowercase `#rrggbb`, or null if invalid. */
@@ -96,15 +117,18 @@ function normalizeHex(raw: string): string | null {
 
 /**
  * Parse a material spec. Preset names are case- and whitespace-insensitive.
- * `paint:`, `glow:` and `wire:` need a `#rgb` or `#rrggbb` colour. Anything else is `null`.
+ * `paint:`, `glow:`, `wire:` and `ghost:` need a `#rgb` or `#rrggbb` colour. Anything else is
+ * `null`.
  */
 export function parseMaterial(spec: string): ParsedMaterial {
   const s = spec.trim().toLowerCase();
   if ((PRESET_NAMES as readonly string[]).includes(s)) return { kind: "preset", name: s };
+  if (s === "ghost") return { kind: "ghost", color: GHOST_DEFAULT };
   const colon = s.indexOf(":");
   if (colon < 0) return null;
   const prefix = s.slice(0, colon).trim();
-  if (prefix !== "paint" && prefix !== "glow" && prefix !== "wire") return null;
+  if (prefix !== "paint" && prefix !== "glow" && prefix !== "wire" && prefix !== "ghost")
+    return null;
   const color = normalizeHex(s.slice(colon + 1));
   if (!color) return null;
   return { kind: prefix, color };
@@ -121,6 +145,9 @@ function build(parsed: NonNullable<ParsedMaterial>, key: string): THREE.MeshPhys
   switch (parsed.kind) {
     case "preset":
       mat = new THREE.MeshPhysicalMaterial(PRESETS[parsed.name as PresetName]);
+      break;
+    case "ghost":
+      mat = new THREE.MeshPhysicalMaterial(ghostParams(parsed.color!));
       break;
     case "paint":
       // A painted, slightly glossy surface: mostly dielectric with a varnish layer.
