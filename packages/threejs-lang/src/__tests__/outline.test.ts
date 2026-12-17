@@ -17,6 +17,20 @@ const hullsOf = (mesh: THREE.Mesh) =>
   mesh.children.filter((c) => c.userData.oui3Outline) as THREE.Mesh[];
 
 describe("ink outline", () => {
+  it("turning the Figure's outline off and on removes and restores existing hulls", () => {
+    h = mount(lib);
+    const text = (on: boolean) =>
+      `root = Figure("t", [b], {outline: ${on}})\nb = Box([1,1,1], [0,0,0], "alu")`;
+    h.update(text(true));
+    const mesh = h.meshes()[0]!;
+    expect(hullsOf(mesh)).toHaveLength(1);
+    h.update(text(false));
+    expect(h.meshes()[0]).toBe(mesh);
+    expect(hullsOf(mesh)).toHaveLength(0);
+    h.update(text(true));
+    expect(hullsOf(mesh)).toHaveLength(1);
+  });
+
   it("an alu Box has exactly one back-face hull with the Figure's outline material", () => {
     h = mount(lib);
     h.update('root = Figure("t", [b])\nb = Box([1,1,1], [0,0,0], "alu")');

@@ -27,6 +27,7 @@ import { prefersReducedMotion, tween } from "../loop/tween";
 import type { RenderContext } from "../reconciler/context";
 import { fitCamera, measureParts } from "./autoFrame";
 import { createOutlineMaterial, setOutlineWidth } from "./outline";
+import { syncOutline, type PartInstance } from "./parts/common";
 
 /** What a Figure offers the parts inside it (via `ctx.figure`). */
 export interface FigureHandle {
@@ -295,7 +296,18 @@ const figure: ThreeComponent<FigureProps, FigureInstance> = {
     inst.handle.scene.background = options.background
       ? new THREE.Color(safeColour(options.background))
       : null;
-    inst.handle.outline.enabled = options.outline !== false;
+    const outline = options.outline !== false;
+    if (outline !== inst.handle.outline.enabled) {
+      inst.handle.outline.enabled = outline;
+      // Parts only re-check their outline in their own update, which doesn't run when only this
+      // option changes: add or remove every existing part's hull here.
+      const partCtx = { ...ctx, figure: inst.handle };
+      inst.handle.root.traverse((obj) => {
+        const part = obj.userData.oui3Part as PartInstance | undefined;
+        if (part) syncOutline(part, partCtx);
+      });
+      ctx.loop.invalidate();
+    }
 
     // Orbit only once the reply has finished streaming (the spec disables interactions).
     inst.controls.enabled = !ctx.view.isStreaming;
