@@ -13,9 +13,8 @@
  * so a table or a form in a reply still draws. Spec-coverage recordings use
  * threeLibrary.prompt(fullPromptOptions) instead.
  *
- * Every finished reply is saved twice: recordings/live/ (a backup) and public/saved/ (the
- * showcase Scene list). The page reads public/saved/index.json, so a new render appears in the
- * menu without a reload.
+ * Every finished reply is saved once, to public/saved/ (the showcase Scene list). The page reads
+ * public/saved/index.json, so a new render appears in the menu without a reload.
  *
  * Run: pnpm --filter threejs-showcase proxy   (builds the package, then starts this file)
  */
@@ -31,9 +30,10 @@ const EFFORT = (process.env.THREEJS_EFFORT || "low") as "low" | "medium" | "high
 const PORT = Number(process.env.PORT) || 8787;
 
 const SYSTEM = scenePromptLibrary.prompt(promptOptions);
-/** Backup copies. Trailing slash: file names resolve inside the directory. */
-const SAVE_DIR = new URL("../recordings/live/", import.meta.url);
-/** What the showcase Scene menu loads. Served by Vite from public/ at /saved/. */
+/**
+ * Where finished replies are saved: what the showcase Scene menu loads, served by Vite from
+ * public/ at /saved/. Trailing slash: file names resolve inside the directory.
+ */
 const SHOWCASE_DIR = new URL("../public/saved/", import.meta.url);
 const client = new Anthropic();
 
@@ -80,7 +80,7 @@ function recordingName(input: GenerateRequest): string {
  *   public/saved/2026-12-17-153012-how-a-jet-engine-works.json
  *   { title, prompt, model, chunks: [{ t, text }, …] }
  *
- * The same file is copied to recordings/live/. public/saved/index.json is the Scene menu's list.
+ * public/saved/index.json is the Scene menu's list.
  * Times start at the first text, not at the request, so a replay doesn't sit through the model's
  * silent thinking first. A follow-up is saved too, marked in its title.
  *
@@ -97,9 +97,7 @@ function saveReply(name: string, input: GenerateRequest, model: string, chunks: 
       chunks: chunks.map((c) => ({ t: c.t - first, text: c.text })),
     };
     const body = JSON.stringify(recording, null, 1) + "\n";
-    mkdirSync(SAVE_DIR, { recursive: true });
     mkdirSync(SHOWCASE_DIR, { recursive: true });
-    writeFileSync(new URL(`${name}.json`, SAVE_DIR), body);
     writeFileSync(new URL(`${name}.json`, SHOWCASE_DIR), body);
     const indexUrl = new URL("index.json", SHOWCASE_DIR);
     let names: string[] = [];

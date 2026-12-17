@@ -97,12 +97,14 @@ Pick subjects of your own for recordings: the point is to show that the renderer
 object, process or system the model chooses to draw.
 
 Every reply to **Ask** is saved as well, so a paid answer is never lost. The proxy writes each
-finished reply to `recordings/live/<date-time>-<prompt>.json` and prints the path. Those files
-stay out of the Scene menu while you work, because a new file in `recordings/` would reload the
-page and end your conversation. To keep one as a scene, move it up and reload:
+finished reply once, to `public/saved/<date-time>-<prompt>.json`, adds it to
+`public/saved/index.json` and prints the path. The Scene menu reads that list, so the new scene
+appears there at once, without a reload (Vite ignores `public/saved/`, so your conversation
+stays). To make one a built-in recording instead, move it into `recordings/` and remove its name
+from `index.json`:
 
 ```sh
-mv recordings/live/2026-12-17-153012-how-a-fighter-jet-engine-works.json recordings/fighter-jet.json
+mv public/saved/2026-12-17-153012-how-a-fighter-jet-engine-works.json recordings/fighter-jet.json
 ```
 
 Saved timings start at the first line, so a replay skips the model's thinking time. A follow-up
