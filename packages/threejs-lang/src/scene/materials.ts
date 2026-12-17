@@ -49,8 +49,8 @@ const PRESET_NAMES = [
   "ceramic",
 ] as const;
 
-/** The default ghost tint: a cool grey. `"ghost"` alone means `"ghost:#b8c4cf"`. */
-const GHOST_DEFAULT = "#b8c4cf";
+/** The default ghost tint: a cool grey. `"ghost"` alone means `"ghost:#a9b8c6"`. */
+const GHOST_DEFAULT = "#a9b8c6";
 
 type PresetName = (typeof PRESET_NAMES)[number];
 
@@ -88,9 +88,28 @@ const PRESETS: Record<PresetName, THREE.MeshPhysicalMaterialParameters> = {
 /**
  * A ghost is a see-through shell: the outer casing of a cutaway, so the parts inside show. It
  * is faintly tinted, lets most light through (opacity 0.2), never hides what is behind it
- * (depthWrite off) and shows both its faces. The part also draws its feature edges (common.ts),
- * which is what keeps the shell readable.
+ * (depthWrite off) and shows both its faces. The part also draws its feature edges (common.ts).
+ *
+ * Feature edges alone leave a smooth shell (a tube, a dome) with no outline along its sides, so a
+ * ghost also has a Fresnel rim: like glass, it grows more opaque where you see the surface edge-on
+ * (its silhouette) and stays clear where you look straight through it. We add that to three's own
+ * shader with onBeforeCompile, just before it writes the final colour.
  */
+export const GHOST_RIM = /* glsl */ `
+  // How edge-on this point is: 0 facing the camera, 1 at the silhouette.
+  float oui3Rim = 1.0 - abs(dot(normalize(vViewPosition), normal));
+  diffuseColor.a = mix(diffuseColor.a, min(1.0, diffuseColor.a * 4.0), pow(oui3Rim, 2.5));
+`;
+
+function addGhostRim(mat: THREE.Material): void {
+  mat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <opaque_fragment>",
+      `${GHOST_RIM}\n#include <opaque_fragment>`,
+    );
+  };
+  mat.customProgramCacheKey = () => "oui3-ghost-rim";
+}
 function ghostParams(color: string): THREE.MeshPhysicalMaterialParameters {
   return {
     color,
@@ -148,6 +167,7 @@ function build(parsed: NonNullable<ParsedMaterial>, key: string): THREE.MeshPhys
       break;
     case "ghost":
       mat = new THREE.MeshPhysicalMaterial(ghostParams(parsed.color!));
+      addGhostRim(mat);
       break;
     case "paint":
       // A painted, slightly glossy surface: mostly dielectric with a varnish layer.

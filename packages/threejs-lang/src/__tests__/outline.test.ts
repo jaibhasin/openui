@@ -147,7 +147,7 @@ describe("ghost shells and see-through parts", () => {
 
   it('"ghost" alone is a grey ghost', async () => {
     const { parseMaterial } = await import("../scene/materials");
-    expect(parseMaterial("ghost")).toEqual({ kind: "ghost", color: "#b8c4cf" });
+    expect(parseMaterial("ghost")).toEqual({ kind: "ghost", color: "#a9b8c6" });
     expect(parseMaterial("Ghost:#ABC")).toEqual({ kind: "ghost", color: "#aabbcc" });
     expect(parseMaterial("ghost:blue")).toBeNull();
   });

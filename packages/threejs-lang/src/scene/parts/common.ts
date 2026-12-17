@@ -384,6 +384,9 @@ export function refreshMaterial(part: PartInstance): void {
     part.ownMaterial?.dispose();
     part.ownMaterial = base.clone();
     part.ownMaterial.userData.oui3Source = base;
+    // clone() doesn't carry shader tweaks (the ghost rim): share the base's.
+    part.ownMaterial.onBeforeCompile = base.onBeforeCompile;
+    part.ownMaterial.customProgramCacheKey = base.customProgramCacheKey;
   }
   const own = part.ownMaterial;
   if (part.root.userData.oui3DoubleSide) own.side = THREE.DoubleSide;
