@@ -108,7 +108,7 @@ export const Box = defineComponent({
   name: "Box",
   props: boxProps,
   description:
-    "A box [width, height, depth]; options.bevel rounds its edges. The workhorse for bodies, boards, screens and chips.",
+    "A box [width, height, depth]; options.bevel rounds its edges. The workhorse for blocky bodies, slabs and panels.",
   component: partComponent<BoxProps, typeof partOptionsSchema>(
     "Box",
     partOptionsSchema,
@@ -299,7 +299,7 @@ export const Sphere = defineComponent({
   name: "Sphere",
   props: sphereProps,
   description:
-    "A sphere of radius r: balls, bulbs, joints, planets, cells, atoms (options: dome for a hemisphere cap/lens, inner + arc < 360 for solid layered cutaways).",
+    "A sphere of radius r: balls, joints, cells, atoms, planets (options: dome for a hemisphere cap, inner + arc < 360 for solid layered cutaways).",
   component: partComponent<SphereProps, typeof sphereOptionsSchema>(
     "Sphere",
     sphereOptionsSchema,
@@ -451,7 +451,7 @@ export const Gear = defineComponent({
   name: "Gear",
   props: gearProps,
   description:
-    "A toothed spur gear of outer radius r, tooth count `teeth` and thickness `depth` (options: axis, hole for an axle bore, bevel): clockwork, transmissions, motors, turbines, dials.",
+    "A toothed spur gear of outer radius r, tooth count `teeth` and thickness `depth` (options: axis, hole for an axle bore, bevel): any toothed wheel.",
   component: partComponent<GearProps, typeof gearOptionsSchema>(
     "Gear",
     gearOptionsSchema,

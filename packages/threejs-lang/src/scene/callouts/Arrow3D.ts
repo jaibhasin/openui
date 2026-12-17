@@ -230,6 +230,6 @@ export const Arrow3D = defineComponent({
   name: "Arrow3D",
   props: arrowProps,
   description:
-    'A thick 3D arrow through points [[x,y,z], …], cone head on the last point: airflow, force, light, motion, data. Use solid "paint:#hex" for crisp ink-outlined CAD arrows, or "glow:#hex" for light/heat. options: r (thickness), opacity, curve (smooth spline).',
+    'A thick 3D arrow through points [[x,y,z], …], cone head on the last point: airflow, force, light, motion, data. Use solid "paint:#hex" for crisp ink-outlined arrows, or "glow:#hex" for light/heat. options: r (thickness), opacity, curve (smooth spline).',
   component: arrow,
 });

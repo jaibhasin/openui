@@ -307,6 +307,6 @@ export const Repeat = defineComponent({
   name: "Repeat",
   props: repeatProps,
   description:
-    "N copies of one part, in a ring (layout.ring: { radius, axis }) or a line (layout.line: { step }): fan blades, pins, keys, spokes, stages.",
+    "N copies of one part, in a ring (layout.ring: { radius, axis }) or a line (layout.line: { step }): anything repeated around a circle or along a row.",
   component: repeat,
 });

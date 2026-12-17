@@ -152,7 +152,7 @@ b = Node("B", [200, 10])`;
   });
 
   it("steers output to the mechanism, compact parts and big shapes first", () => {
-    expect(prompt).toContain("how the thing works");
+    expect(prompt).toContain("how it works");
     expect(prompt).toMatch(/skip small details that don't make the explanation better/);
     expect(prompt).toMatch(/Compact parts, fewer tokens/);
     for (const part of ["Repeat(", "options.mirror", "Gear", "Helix", "Lathe"]) {
@@ -161,6 +161,22 @@ b = Node("B", [200, 10])`;
     expect(prompt).toMatch(/Big shapes first/);
     // No hard minimum that would push the model into padding a scene with filler parts.
     expect(prompt).not.toContain("18–45");
+  });
+
+  it("is general: no worked scene of a real subject, and guidance names no particular object", () => {
+    // The patterns use placeholder text in their titles and labels.
+    for (const example of promptOptions.examples!) {
+      for (const m of example.matchAll(/(?:Figure|Paper|Label\(\w+,|Node)\("([^"]*)"/g)) {
+        expect(m[1], example.split("\n")[0]).toMatch(/^<.*>$/);
+      }
+    }
+    // Spot-check that the rules are not tuned to one kind of subject.
+    for (const word of ["lens", "motor", "turbine", "propeller", "escapement", "phone"]) {
+      expect(prompt.toLowerCase()).not.toContain(word);
+    }
+    for (const kind of ["living things", "buildings", "vehicles", "scientific", "everyday"]) {
+      expect(prompt).toContain(kind);
+    }
   });
 
   it("the 3D examples write bodies first and callouts last", () => {
@@ -178,7 +194,7 @@ b = Node("B", [200, 10])`;
   it("the prompt includes the scene rules and the examples", () => {
     expect(prompt).toContain("y is up");
     expect(prompt).toContain("Vec3 means [x, y, z]");
-    expect(prompt).toContain("Example — a sketch diagram");
+    expect(prompt).toContain("Pattern — a sketch diagram");
   });
 });
 

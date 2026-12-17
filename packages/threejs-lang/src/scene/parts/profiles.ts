@@ -146,7 +146,7 @@ export const Lathe = defineComponent({
   name: "Lathe",
   props: latheProps,
   description:
-    "A round shape spun from a side profile [[radius, y], …] bottom to top (options: axis, thick for hollow walls, arc < 360 for solid cutaway shells): nozzles, housings, bottles, lenses, bells, domes.",
+    "A round shape spun from a side profile [[radius, y], …] bottom to top (options: axis, thick for hollow walls, arc < 360 for solid cutaway shells): any form that is round in cross-section.",
   component: partComponent<LatheProps, typeof latheOptionsSchema>(
     "Lathe",
     latheOptionsSchema,
@@ -209,7 +209,7 @@ export const Extrude = defineComponent({
   name: "Extrude",
   props: extrudeProps,
   description:
-    'A flat outline [[x, y], …] given thickness `depth` (default along z; options.axis: "y" lays it flat horizontally in x–z, "x" stands it sideways; options.bevel rounds edges; options.mirror adds a symmetric twin): wings, fins, brackets, blades, plates, floorplans.',
+    'A flat outline [[x, y], …] given thickness `depth` (default along z; options.axis: "y" lays it flat horizontally in x–z, "x" stands it sideways; options.bevel rounds edges; options.mirror adds a symmetric twin): any form with a flat outline, from panels and walls to leaf or wing shapes.',
   component: partComponent<ExtrudeProps, typeof extrudeOptionsSchema>(
     "Extrude",
     extrudeOptionsSchema,
