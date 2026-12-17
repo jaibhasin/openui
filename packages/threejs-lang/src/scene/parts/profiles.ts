@@ -94,11 +94,15 @@ export const Tube = defineComponent({
 
 // ─── Lathe ───
 
-const latheProps = z.object({ profile: z.array(vec2Schema), ...partTail });
-type LatheProps = z.infer<typeof latheProps>;
 const latheOptionsSchema = cylOptionsSchema
   .pick({ axis: true, segments: true })
   .extend(partOptionsSchema.shape);
+const latheProps = z.object({
+  profile: z.array(vec2Schema),
+  ...partTail,
+  options: latheOptionsSchema.optional(),
+});
+type LatheProps = z.infer<typeof latheProps>;
 
 export const Lathe = defineComponent({
   name: "Lathe",

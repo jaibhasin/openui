@@ -142,6 +142,15 @@ b = Node("B", [200, 10])`;
     }
   });
 
+  it("shows each part's own options, keeping the argument order", () => {
+    expect(prompt).toMatch(
+      /Cyl\(r\?: number, h\?: number, at\?: Vec3, mat\?: string, options\?: \{[^}]*axis\?: "x" \| "y" \| "z", rTop\?: number/,
+    );
+    expect(prompt).toMatch(
+      /Lathe\(profile: Vec2\[\], at\?: Vec3, mat\?: string, options\?: \{axis\?:/,
+    );
+  });
+
   it("the prompt includes the scene rules and the examples", () => {
     expect(prompt).toContain("y is up");
     expect(prompt).toContain("Vec3 means [x, y, z]");

@@ -135,7 +135,14 @@ export const cylOptionsSchema = partOptionsSchema.extend({
   segments: z.number().optional(),
 });
 
-const cylProps = z.object({ r: z.number().optional(), h: z.number().optional(), ...partTail });
+// The options prop is replaced in place (it keeps its position), so the prompt shows Cyl's own
+// options (axis, rTop, segments), not only the shared ones.
+const cylProps = z.object({
+  r: z.number().optional(),
+  h: z.number().optional(),
+  ...partTail,
+  options: cylOptionsSchema.optional(),
+});
 type CylProps = z.infer<typeof cylProps>;
 
 /**
