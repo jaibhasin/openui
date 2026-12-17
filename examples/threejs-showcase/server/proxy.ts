@@ -3,7 +3,8 @@
  * back as text/plain chunks. The browser never sees the API key; it stays in this process.
  *
  *   ANTHROPIC_API_KEY   the key (or an `ant auth login` profile; see the README)
- *   THREEJS_MODEL       the model (default claude-opus-5-5). A faster model is better for a live ask.
+ *   THREEJS_MODEL       fallback when the page does not send a known model (default claude-sonnet-5-5)
+ *   OPENAI_API_KEY      required for GPT Sol, Luna, and Astra
  *   THREEJS_EFFORT      low | medium | high (default low — first text arrives sooner)
  *   PORT                default 8787 (vite proxies /api here in dev)
  *
@@ -23,8 +24,9 @@ import { promptOptions, scenePromptLibrary } from "@openuidev/threejs-lang";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
+import { sceneModel, type SceneModelId } from "../src/models.ts";
 
-const MODEL = process.env.THREEJS_MODEL || "claude-opus-5-5";
+const MODEL = process.env.THREEJS_MODEL || "claude-sonnet-5-5";
 const EFFORT = (process.env.THREEJS_EFFORT || "low") as "low" | "medium" | "high";
 const PORT = Number(process.env.PORT) || 8787;
 
@@ -39,6 +41,15 @@ interface GenerateRequest {
   prompt: string;
   /** Earlier turns: the user's prompts and the model's programs, oldest first. */
   history?: { role: "user" | "assistant"; content: string }[];
+  /** A model from the showcase menu. Anything else falls back to THREEJS_MODEL. */
+  model?: string;
+}
+
+function chosenModel(requested: string | undefined): SceneModelId {
+  const fromRequest = requested ? sceneModel(requested) : undefined;
+  if (fromRequest) return fromRequest.id;
+  const fromEnv = sceneModel(MODEL);
+  return fromEnv?.id ?? "claude-sonnet-5-5";
 }
 
 /** One streamed piece of the reply and when it arrived (ms), as replay.ts expects. */
@@ -126,13 +137,19 @@ async function generate(req: IncomingMessage, res: ServerResponse): Promise<void
     res.writeHead(400, { "content-type": "text/plain" }).end(String(error));
     return;
   }
+  const model = chosenModel(input.model);
   const messages: Anthropic.Beta.BetaMessageParam[] = [
     ...(input.history ?? []).map((m) => ({ role: m.role, content: m.content })),
     { role: "user", content: input.prompt },
   ];
 
+  if (sceneModel(model)?.vendor === "openai") {
+    await generateOpenAI(input, model, messages, res);
+    return;
+  }
+
   const stream = client.beta.messages.stream({
-    model: MODEL,
+    model,
     // A scene is a few dozen statements. 16k stops a runaway reply without clipping a real one.
     max_tokens: 16000,
     output_config: { effort: EFFORT },
@@ -152,7 +169,7 @@ async function generate(req: IncomingMessage, res: ServerResponse): Promise<void
   res.writeHead(200, {
     "content-type": "text/plain; charset=utf-8",
     "cache-control": "no-store",
-    "x-model": MODEL,
+    "x-model": model,
     "x-recording": savedName,
   });
   // Send the headers now. Node otherwise holds them until the first res.write(), and the model
@@ -190,6 +207,109 @@ async function generate(req: IncomingMessage, res: ServerResponse): Promise<void
     } else if (!(error instanceof Anthropic.APIUserAbortError)) {
       console.error("[proxy] failed", error);
     }
+  } finally {
+    res.end();
+  }
+}
+
+/**
+ * Stream an OpenAI chat completion. GPT Sol, Luna, and Astra are not Claude models, so they
+ * cannot go through the Anthropic SDK. Needs OPENAI_API_KEY.
+ */
+async function generateOpenAI(
+  input: GenerateRequest,
+  model: SceneModelId,
+  messages: Anthropic.Beta.BetaMessageParam[],
+  res: ServerResponse,
+): Promise<void> {
+  const key = process.env.OPENAI_API_KEY;
+  if (!key) {
+    res
+      .writeHead(400, { "content-type": "text/plain" })
+      .end("OPENAI_API_KEY is not set. Sonnet, Opus, and Fable use ANTHROPIC_API_KEY.");
+    return;
+  }
+  const ac = new AbortController();
+  res.on("close", () => {
+    if (!res.writableFinished) ac.abort();
+  });
+  let upstream: Response;
+  try {
+    upstream = await fetch("https://api.openai.com/v1/chat/completions", {
+      method: "POST",
+      headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+      body: JSON.stringify({
+        model,
+        stream: true,
+        max_completion_tokens: 16000,
+        messages: [
+        { role: "system", content: SYSTEM },
+        ...messages.map((message) => ({
+          role: message.role,
+          content: typeof message.content === "string" ? message.content : "",
+        })),
+      ],
+      }),
+      signal: ac.signal,
+    });
+  } catch (error) {
+    if (ac.signal.aborted) return;
+    res.writeHead(502, { "content-type": "text/plain" }).end(String(error));
+    return;
+  }
+  if (!upstream.ok || !upstream.body) {
+    const detail = await upstream.text().catch(() => "");
+    res
+      .writeHead(upstream.status || 502, { "content-type": "text/plain" })
+      .end(detail.slice(0, 500) || `OpenAI answered ${upstream.status}`);
+    return;
+  }
+
+  const savedName = recordingName(input);
+  res.writeHead(200, {
+    "content-type": "text/plain; charset=utf-8",
+    "cache-control": "no-store",
+    "x-model": model,
+    "x-recording": savedName,
+  });
+  res.flushHeaders();
+  const started = Date.now();
+  const seconds = () => ((Date.now() - started) / 1000).toFixed(0);
+  console.info(`[proxy] asked ${model}: ${JSON.stringify(input.prompt.slice(0, 80))}, thinking…`);
+  const chunks: Chunk[] = [];
+  const reader = upstream.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() ?? "";
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("data:")) continue;
+        const data = trimmed.slice(5).trim();
+        if (!data || data === "[DONE]") continue;
+        let text = "";
+        try {
+          const json = JSON.parse(data) as { choices?: { delta?: { content?: string } }[] };
+          text = json.choices?.[0]?.delta?.content ?? "";
+        } catch {
+          continue;
+        }
+        if (!text) continue;
+        if (!chunks.length) console.info(`[proxy] first text after ${seconds()}s`);
+        chunks.push({ t: Date.now() - started, text });
+        res.write(text);
+      }
+    }
+    console.info(`[proxy] ${model} done in ${seconds()}s`);
+    if (chunks.length) saveReply(savedName, input, model, chunks);
+  } catch (error) {
+    if (ac.signal.aborted) return;
+    console.error("[proxy] OpenAI stream failed", error);
   } finally {
     res.end();
   }

@@ -6,6 +6,7 @@
  */
 import { createRenderer, threeLibrary, type ThreeRenderer } from "@openuidev/threejs-lang";
 import { demoTools } from "./edits";
+import { SCENE_MODELS, modelLabel, sceneModel, type SceneModelId } from "./models";
 import { replay, type Recording } from "./replay";
 import { resolveImage } from "./resolveImage";
 import { createTypewriter, type Typewriter } from "./typewriter";
@@ -23,25 +24,25 @@ const recordings = Object.entries(
   .sort((a, b) => a.name.localeCompare(b.name));
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const sceneSelect = $<HTMLSelectElement>("scene");
-const speedSelect = $<HTMLSelectElement>("speed");
 const stage = $("stage");
 const raw = $("raw");
 const promptEl = $("prompt");
 const badge = $("badge");
-
-sceneSelect.append(new Option("Choose a scene", ""));
-for (const { name, rec } of recordings) {
-  sceneSelect.append(new Option(rec.title || name, name));
-}
-sceneSelect.value = "";
+const scenesList = $("scenes-list");
+const scenesButton = $<HTMLButtonElement>("scenes");
+const scenesPanel = $("scenes-panel");
+const modelButton = $<HTMLButtonElement>("model-btn");
+const modelMenu = $("model-menu");
 
 let renderer: ThreeRenderer | null = null;
 let playing: { stop(): void } | null = null;
 /** Types the stream in progress into the Stream panel and the scene (see typewriter.ts). */
 let typing: Typewriter | null = null;
-/** Replays run at 5× unless the Speed menu says otherwise. */
+/** The scene on the stage, when it came from a recording. */
+let selectedName = "";
+/** Replays stay at 5×. The speed menu is gone. */
 const DEFAULT_SPEED = 5;
+let selectedModel: SceneModelId = "claude-sonnet-5-5";
 /** Live mode: the shortest gap between two scene redraws from the raw stream (a light throttle). */
 const LIVE_SCENE_MS = 50;
 /** The full program on screen (the recording once replayed, or the latest live reply). */
@@ -125,20 +126,23 @@ function showBlank() {
   badge.textContent = "";
   raw.textContent = "";
   current = "";
+  selectedName = "";
+  renderScenes();
 }
 
-function play() {
-  const entry = recordings.find((r) => r.name === sceneSelect.value);
+function play(name = selectedName) {
+  const entry = recordings.find((r) => r.name === name);
   if (!entry) {
     showBlank();
     return;
   }
+  selectedName = name;
   playing?.stop();
   typing?.stop();
   liveAbort?.abort();
   renderer?.dispose();
   promptEl.textContent = entry.rec.prompt;
-  badge.textContent = entry.name.startsWith("dev-") ? "dev sample (hand-written)" : entry.rec.model;
+  badge.textContent = entry.name.startsWith("dev-") ? "dev sample" : modelLabel(entry.rec.model);
   renderer = newRenderer();
   raw.textContent = "";
   const t = startTyping(renderer, (text) => {
@@ -151,8 +155,9 @@ function play() {
       if (isStreaming) t.push(text);
       else t.end();
     },
-    Number(speedSelect.value) || DEFAULT_SPEED,
+    DEFAULT_SPEED,
   );
+  renderScenes();
 }
 
 // ─── Live mode: stream a real model through the proxy (server/proxy.ts) ───
@@ -169,6 +174,8 @@ function blankStage() {
   stage.replaceChildren();
   renderer = newRenderer(true);
   current = "";
+  selectedName = "";
+  renderScenes();
 }
 
 async function ask(prompt: string) {
@@ -207,7 +214,7 @@ async function ask(prompt: string) {
   // The model thinks silently before it writes (it can be minutes on a big model at high effort),
   // so tick a timer in the badge and the stream panel until the first chunk arrives.
   const started = Date.now();
-  let model = "model";
+  let model = modelLabel(selectedModel);
   const waiting = setInterval(() => {
     const s = Math.round((Date.now() - started) / 1000);
     badge.textContent = `${model} thinking ${s}s`;
@@ -217,11 +224,11 @@ async function ask(prompt: string) {
     const res = await fetch("/api/generate", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ prompt, history }),
+      body: JSON.stringify({ prompt, history, model: selectedModel }),
       signal: abort.signal,
     });
     if (!res.ok || !res.body) throw new Error(`proxy answered ${res.status}`);
-    model = res.headers.get("x-model") ?? "live";
+    model = modelLabel(res.headers.get("x-model") ?? selectedModel);
     const decoder = new TextDecoder();
     const reader = res.body.getReader();
     for (;;) {
@@ -264,52 +271,97 @@ $<HTMLFormElement>("live").addEventListener("submit", (e) => {
   if (prompt) void ask(prompt);
 });
 
-sceneSelect.addEventListener("change", () => {
-  if (suppressSceneChange) return;
-  history.length = 0;
-  play();
-});
 $("replay").addEventListener("click", () => {
   history.length = 0;
   play();
+  setOpen(scenesButton, scenesPanel, false);
 });
 
-const codeButton = $<HTMLButtonElement>("code");
-const drawer = $("drawer");
-function setProgramOpen(open: boolean) {
-  drawer.hidden = !open;
-  codeButton.setAttribute("aria-expanded", String(open));
-}
-codeButton.addEventListener("click", () => setProgramOpen(drawer.hidden));
+scenesButton.addEventListener("click", () => {
+  setOpen(modelButton, modelMenu, false);
+  setOpen(scenesButton, scenesPanel, scenesPanel.hidden);
+});
 
-function setPresent(on: boolean) {
-  document.body.classList.toggle("is-present", on);
-  $("exit-present").hidden = !on;
-  // Leave focus on the hidden dock button, so the corner control stays invisible until hovered.
-  if (on && document.activeElement instanceof HTMLElement) document.activeElement.blur();
+scenesList.addEventListener("click", (event) => {
+  const item = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-name]");
+  if (!item) return;
+  history.length = 0;
+  play(item.dataset.name);
+  setOpen(scenesButton, scenesPanel, false);
+});
+
+modelButton.addEventListener("click", () => {
+  setOpen(scenesButton, scenesPanel, false);
+  setOpen(modelButton, modelMenu, modelMenu.hidden);
+});
+
+modelMenu.addEventListener("click", (event) => {
+  const item = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-model]");
+  const id = item?.dataset.model;
+  if (!id || !sceneModel(id)) return;
+  setModel(id as SceneModelId);
+  setOpen(modelButton, modelMenu, false);
+});
+
+document.addEventListener("click", (event) => {
+  const target = event.target as Node;
+  if (!scenesButton.contains(target) && !scenesPanel.contains(target)) {
+    setOpen(scenesButton, scenesPanel, false);
+  }
+  if (!modelButton.contains(target) && !modelMenu.contains(target)) {
+    setOpen(modelButton, modelMenu, false);
+  }
+});
+
+const drawer = $("drawer");
+const programMin = $<HTMLButtonElement>("program-min");
+const programLine = $("program-line");
+
+function syncProgramLine() {
+  const lines = (raw.textContent ?? "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  programLine.textContent = lines.at(-1) || "Waiting for a stream";
 }
-$("present").addEventListener("click", () => setPresent(true));
-$("exit-present").addEventListener("click", () => setPresent(false));
+new MutationObserver(syncProgramLine).observe(raw, {
+  childList: true,
+  characterData: true,
+  subtree: true,
+});
+
+function setProgramMinimized(minimized: boolean) {
+  drawer.classList.toggle("is-min", minimized);
+  programMin.setAttribute("aria-expanded", String(!minimized));
+  programMin.setAttribute("aria-label", minimized ? "Expand program" : "Minimize program");
+}
+programMin.addEventListener("click", (event) => {
+  event.stopPropagation();
+  setProgramMinimized(!drawer.classList.contains("is-min"));
+});
+drawer.addEventListener("click", () => {
+  if (drawer.classList.contains("is-min")) setProgramMinimized(false);
+});
 
 document.addEventListener("keydown", (event) => {
   const typing = event.target instanceof HTMLElement && event.target.closest("input, textarea");
   if (event.key === "Escape") {
-    setPresent(false);
+    if (!scenesPanel.hidden || !modelMenu.hidden) {
+      setOpen(scenesButton, scenesPanel, false);
+      setOpen(modelButton, modelMenu, false);
+      return;
+    }
+    if (!drawer.classList.contains("is-min")) setProgramMinimized(true);
     return;
   }
   if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
-  if (event.key === "f" || event.key === "F") {
-    setPresent(!document.body.classList.contains("is-present"));
-  }
   if (event.key === "r" || event.key === "R") {
     history.length = 0;
     play();
   }
 });
 
-let suppressSceneChange = false;
-
-/** Pull one saved live render into the Scene menu. Selecting it does not replay it. */
+/** Pull one saved live render into the past-scenes list. Selecting it does not replay it. */
 async function addSavedScene(name: string, select = true) {
   if (!recordings.some((entry) => entry.name === name)) {
     const res = await fetch(`/api/recordings/${encodeURIComponent(name)}`, { cache: "no-store" });
@@ -317,13 +369,77 @@ async function addSavedScene(name: string, select = true) {
     const rec = (await res.json()) as Recording;
     if (!rec || !Array.isArray(rec.chunks)) return;
     recordings.push({ name, rec });
-    sceneSelect.append(new Option(rec.title || name, name));
   }
-  if (select) {
-    suppressSceneChange = true;
-    sceneSelect.value = name;
-    suppressSceneChange = false;
+  if (select) selectedName = name;
+  renderScenes();
+}
+
+function setOpen(button: HTMLButtonElement, panel: HTMLElement, open: boolean) {
+  panel.hidden = !open;
+  button.setAttribute("aria-expanded", String(open));
+}
+
+function setModel(id: SceneModelId) {
+  selectedModel = id;
+  $("model-label").textContent = modelLabel(id);
+  for (const option of modelMenu.querySelectorAll<HTMLButtonElement>("[data-model]")) {
+    option.setAttribute("aria-selected", String(option.dataset.model === id));
   }
+}
+
+/** Newest saved replies first, then the bundled samples. */
+function orderedScenes() {
+  return [...recordings].sort((a, b) => {
+    const aSaved = /^\d{4}-/.test(a.name);
+    const bSaved = /^\d{4}-/.test(b.name);
+    if (aSaved !== bSaved) return aSaved ? -1 : 1;
+    return aSaved ? b.name.localeCompare(a.name) : a.name.localeCompare(b.name);
+  });
+}
+
+function renderScenes() {
+  scenesList.replaceChildren();
+  for (const { name, rec } of orderedScenes()) {
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "scene-item";
+    button.dataset.name = name;
+    if (name === selectedName) button.setAttribute("aria-current", "true");
+    const title = document.createElement("span");
+    title.textContent = rec.title || name;
+    const meta = document.createElement("small");
+    meta.textContent = modelLabel(rec.model);
+    button.append(title, meta);
+    item.append(button);
+    scenesList.append(item);
+  }
+}
+
+function renderModels() {
+  modelMenu.replaceChildren();
+  let vendor = "";
+  for (const model of SCENE_MODELS) {
+    if (model.vendor !== vendor) {
+      vendor = model.vendor;
+      const group = document.createElement("li");
+      group.className = "model-group";
+      group.textContent = vendor === "anthropic" ? "Anthropic" : "OpenAI";
+      modelMenu.append(group);
+    }
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "model-option";
+    button.dataset.model = model.id;
+    button.setAttribute("role", "option");
+    const name = document.createElement("span");
+    name.textContent = `${model.label} ${model.version}`;
+    button.append(name);
+    item.append(button);
+    modelMenu.append(item);
+  }
+  setModel(selectedModel);
 }
 
 /** Scenes saved by earlier asks. A missing list just means none yet, or the proxy is down. */
@@ -341,5 +457,6 @@ async function loadSavedScenes() {
   }
 }
 
+renderModels();
 void loadSavedScenes();
 showBlank();

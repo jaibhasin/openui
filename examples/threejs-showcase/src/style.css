@@ -1,17 +1,16 @@
 /* Showcase chrome. The scene itself is styled by the package theme. */
 
 :root {
-  --ink: #2b2a28;
-  --paper: #f4efe4;
-  --paper-2: #fbf8f1;
+  --ink: #1e1c19;
+  --paper: #e7e1d4;
+  --paper-2: #f7f3ea;
   --soft: #6f6a60;
-  --line: rgba(43, 42, 40, 0.16);
-  --dock: #242320;
-  --dock-text: #f6f1e6;
-  --dock-muted: #b7b0a3;
-  --lemon: #f3d36b;
+  --line: rgba(30, 28, 25, 0.14);
+  --bar: rgba(22, 21, 19, 0.94);
+  --bar-text: #f4efe6;
+  --bar-muted: #b7b0a3;
+  --brass: #e2c27a;
   --sky: #7fb7e6;
-  --dock-h: 92px;
 }
 
 * {
@@ -56,13 +55,13 @@ textarea:focus-visible {
   outline-offset: 2px;
 }
 
-/* The figure fills the sheet. Controls the model wrote sit under it. */
+/* The figure fills the sheet. The floating bar overlays the bottom. */
 .stage {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding-bottom: 10px;
+  padding-bottom: 128px;
 }
 
 .stage > .openui-three-root {
@@ -82,7 +81,6 @@ textarea:focus-visible {
   padding-bottom: 8px;
 }
 
-/* Sliders and follow-up buttons stay fully visible; the figure takes the rest. */
 .stage .oui3-stack--column > :not(.oui3-figure) {
   flex: 0 0 auto;
 }
@@ -110,64 +108,109 @@ textarea:focus-visible {
   border-bottom: none;
 }
 
-/* Program and events. Closed while recording. */
-.drawer {
-  position: relative;
-  z-index: 20;
-  flex: 0 0 auto;
-  max-height: 34vh;
-  border-top: 1px solid var(--line);
-  background: var(--paper-2);
-  overflow: auto;
+/* Program: a medium window on the right, over the scene, for the live stream. */
+.program-window {
+  position: fixed;
+  z-index: 28;
+  top: 16px;
+  right: 16px;
+  width: min(280px, calc(100vw - 32px));
+  height: min(320px, calc(100vh - 148px));
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 28px rgba(30, 28, 25, 0.08);
+  overflow: hidden;
 }
 
-.drawer-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(260px, 0.8fr);
-  gap: 20px;
-  padding: 14px 20px 16px;
+.program-window.is-min {
+  height: auto;
+  cursor: pointer;
 }
 
-.drawer h2 {
-  margin: 0 0 6px;
-  font-size: 13px;
+.program-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 8px 6px 14px;
+}
+
+.program-head h2 {
+  margin: 0;
+  flex: 1 1 auto;
+  font-size: 14px;
   font-weight: 600;
 }
 
-.drawer-tools h2 {
-  margin-top: 12px;
+.program-line {
+  display: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.4;
 }
 
-.drawer-tools h2:first-child {
-  margin-top: 0;
+.program-window.is-min .program-title,
+.program-window.is-min .raw {
+  display: none;
+}
+
+.program-window.is-min .program-line {
+  display: block;
+}
+
+.program-window.is-min .program-head button span {
+  display: inline-block;
+  transform: rotate(180deg);
+}
+
+.program-head button {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--soft);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.program-head button:hover {
+  background: rgba(30, 28, 25, 0.06);
+  color: var(--ink);
 }
 
 .raw {
-  margin: 0;
-  padding: 10px 12px;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 6px;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0 10px 10px;
+  padding: 4px 6px 8px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink);
   font-family: ui-monospace, "SFMono-Regular", Menlo, monospace;
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-word;
-  max-height: 24vh;
   overflow: auto;
 }
 
-.events {
-  max-height: 7em;
-  min-height: 4.5em;
-}
-
-.events:empty::before {
-  content: "Follow-up buttons and errors show up here.";
+.raw:empty::before {
+  content: "The stream shows up here.";
   color: var(--soft);
 }
 
-/* The latest host event, visible while the Program drawer is closed (and in Present). */
 .event-live {
   position: fixed;
   z-index: 40;
@@ -177,191 +220,318 @@ textarea:focus-visible {
   margin: 0;
   padding: 8px 14px;
   border-radius: 999px;
-  background: var(--dock);
-  color: var(--lemon);
+  background: #161513;
+  color: var(--brass);
   font-size: 14px;
   font-weight: 500;
   pointer-events: none;
-  box-shadow: 0 8px 24px rgba(36, 35, 32, 0.18);
+  box-shadow: 0 8px 24px rgba(22, 21, 19, 0.18);
 }
 
-/* Transport. One dark bar, the rest of the page stays the paper. */
-.dock {
-  position: relative;
-  z-index: 20;
-  flex: 0 0 auto;
-  background: var(--dock);
-  color: var(--dock-text);
-  padding: 10px 16px 12px;
+/* The prompt sits on the sheet instead of owning a footer strip. */
+.composer {
+  position: fixed;
+  z-index: 30;
+  left: 50%;
+  bottom: 18px;
+  width: min(680px, calc(100vw - 28px));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 10px 8px;
+  border-radius: 18px;
+  background: var(--bar);
+  color: var(--bar-text);
+  border: 1px solid rgba(244, 239, 230, 0.14);
+  box-shadow: 0 18px 48px rgba(22, 21, 19, 0.28);
+  backdrop-filter: blur(16px);
+}
+
+.composer:focus-within {
+  border-color: rgba(226, 194, 122, 0.75);
 }
 
 .prompt {
-  margin: 0 0 8px;
-  min-height: 1.3em;
-  max-width: 88ch;
-  color: var(--dock-muted);
-  font-size: 14px;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
+  margin: 0;
+  padding: 2px 8px 0;
+  max-width: 68ch;
+  color: var(--bar-muted);
+  font-size: 13px;
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .prompt:empty {
   display: none;
 }
 
-.dock-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.mark {
-  flex: 0 0 auto;
-  margin-right: 6px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.field {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  color: var(--dock-muted);
-  font-size: 13px;
-}
-
-.field select,
-.live input,
-.dock button {
-  height: 34px;
-  border-radius: 6px;
-  border: 1px solid rgba(246, 241, 230, 0.22);
+.composer input {
+  width: 100%;
+  height: 40px;
+  border: 0;
   background: transparent;
-  color: var(--dock-text);
-}
-
-.field select {
-  max-width: 340px;
+  color: var(--bar-text);
+  font-size: 16px;
   padding: 0 8px;
 }
 
-.live {
+.composer input:focus-visible {
+  outline: none;
+}
+
+.composer input::placeholder {
+  color: var(--bar-muted);
+}
+
+.composer-tools {
   display: flex;
-  flex: 1 1 220px;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   min-width: 0;
 }
 
-.live input {
-  flex: 1 1 auto;
-  min-width: 0;
+.chip,
+.send,
+.panel button {
+  border: 1px solid rgba(244, 239, 230, 0.18);
+  background: rgba(244, 239, 230, 0.06);
+  color: var(--bar-text);
+}
+
+.chip {
+  height: 32px;
   padding: 0 10px;
-  background: rgba(246, 241, 230, 0.08);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: #c9c4bb;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
-.live input::placeholder {
-  color: var(--dock-muted);
+.chip:hover,
+.panel button:hover,
+.send:hover {
+  border-color: rgba(244, 239, 230, 0.45);
 }
 
-.dock button {
-  padding: 0 12px;
-  background: rgba(246, 241, 230, 0.06);
+.chip[aria-expanded="true"] {
+  background: rgba(244, 239, 230, 0.14);
 }
 
-.dock button:hover,
-.field select:hover,
-.live input:hover {
-  border-color: rgba(246, 241, 230, 0.45);
+.pop {
+  position: static;
+  flex: 0 0 auto;
 }
 
-#present {
-  background: var(--lemon);
-  color: var(--ink);
-  border-color: var(--lemon);
-  font-weight: 600;
+.panel {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(100% + 10px);
+  left: 12px;
+  width: min(340px, calc(100vw - 36px));
+  padding: 8px;
+  border-radius: 14px;
+  background: #1c1b19;
+  color: var(--bar-text);
+  border: 1px solid rgba(244, 239, 230, 0.14);
+  box-shadow: 0 16px 40px rgba(22, 21, 19, 0.35);
 }
 
-#present:hover {
-  filter: brightness(1.05);
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 6px 8px;
 }
 
-#code[aria-expanded="true"] {
-  background: rgba(246, 241, 230, 0.16);
+.panel-head p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--bar-muted);
+}
+
+.panel-head button {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+.scene-list,
+.model-menu {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: min(46vh, 360px);
+  overflow: auto;
+}
+
+.scene-list:empty::before {
+  content: "Ask for a scene and it is kept here.";
+  display: block;
+  padding: 8px 6px 10px;
+  color: var(--bar-muted);
+  font-size: 13px;
+}
+
+.panel .scene-item,
+.panel .model-option {
+  border: 0;
+  background: transparent;
+}
+
+.scene-item,
+.model-option {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 8px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--bar-text);
+  text-align: left;
+}
+
+.model-option {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 8px;
+}
+
+.model-option[aria-selected="true"]::after {
+  content: "✓";
+  color: var(--bar-muted);
+  font-size: 12px;
+}
+
+.scene-item:hover,
+.model-option:hover,
+.scene-item[aria-current="true"],
+.model-option[aria-selected="true"] {
+  background: rgba(244, 239, 230, 0.1);
+}
+
+.scene-item span,
+.model-option span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scene-item small,
+.model-option small,
+.model-group {
+  color: var(--bar-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.model-menu {
+  left: 8px;
+  right: auto;
+  width: 220px;
+  padding: 6px;
+}
+
+.model-group {
+  margin: 6px 8px 2px;
+}
+
+.model-group:first-child {
+  margin-top: 2px;
 }
 
 .badge {
-  flex: 0 0 auto;
-  max-width: 16ch;
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
-  color: var(--ink);
-  background: var(--lemon);
-  border-radius: 999px;
-  padding: 3px 8px;
+  color: var(--brass);
 }
 
 .badge:empty {
   display: none;
 }
 
-.exit-present {
-  display: none;
+.send {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 999px;
+  background: #f4efe6;
+  color: #1e1c19;
+  font-size: 16px;
+  font-weight: 600;
 }
 
-body.is-present .dock,
-body.is-present .drawer {
-  display: none;
+.model-slot {
+  display: flex;
+  flex: 0 0 auto;
 }
 
-body.is-present .exit-present {
-  display: block;
-  position: fixed;
-  z-index: 30;
-  top: 14px;
-  right: 14px;
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 6px;
-  border: 1px solid var(--ink);
-  background: var(--paper-2);
-  color: var(--ink);
-  opacity: 0;
+.model-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 6px 0 8px;
+  border: 0;
+  background: transparent;
+  color: #c9c4bb;
+  font-size: 15px;
+  font-weight: 500;
 }
 
-body.is-present .exit-present:hover {
-  opacity: 1;
+.model-btn:hover,
+.model-btn[aria-expanded="true"] {
+  color: var(--bar-text);
 }
 
-@media (max-width: 860px) {
+.model-btn .caret {
+  font-size: 11px;
+  line-height: 1;
+  transform: translateY(1px);
+}
+
+.send:hover {
+  filter: brightness(1.06);
+}
+
+@media (max-width: 720px) {
   body {
     overflow: auto;
   }
 
-  .dock-row {
-    flex-wrap: wrap;
+  .program-window:not(.is-min) {
+    top: auto;
+    bottom: 118px;
+    height: min(240px, calc(100vh - 150px));
   }
 
-  .live {
-    flex-basis: 100%;
-  }
-
-  .field select {
-    max-width: 46vw;
-  }
-
-  .drawer-grid {
-    grid-template-columns: 1fr;
+  .composer {
+    bottom: 12px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #present:hover {
+  .send:hover {
     filter: none;
   }
 }

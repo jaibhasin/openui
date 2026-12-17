@@ -1,7 +1,7 @@
 # threejs-showcase
 
 A one-page demo of [`@openuidev/threejs-lang`](../../packages/threejs-lang). It replays recorded
-model replies with their real timing (at 5× by default; the Speed menu also has 1×, 2× and 4×), so
+model replies with their real timing (at 5×), so
 you can watch a 3D scene, a sketch diagram or a form build up while the program streams in. With an
 Anthropic API key, it can also ask a live model.
 
@@ -11,7 +11,7 @@ out too, and the scene redraws about 4 times a second, plus once with the final 
 scene streams in without the page stuttering.
 
 ```
-┌ Scene ▾  Replay  Speed ▾   [Ask the live model…] Ask ──────────────── badge ┐
+┌ [Ask for a scene…]  Model ▾  Scenes  ↑ ┐
 │                                            │ PROMPT   the recording's ask   │
 │   the rendered reply                       │ STREAM   text as it arrives    │
 │   (createRenderer + threeLibrary)          │ HOST EVENTS  actions, errors   │
@@ -72,7 +72,7 @@ Instead of a key in `.env`, you can sign in with `ant auth login`; the SDK picks
 | Variable            | Default           |                                               |
 | ------------------- | ----------------- | --------------------------------------------- |
 | `ANTHROPIC_API_KEY` | none              | Required unless you use an `ant auth` profile |
-| `THREEJS_MODEL`     | `claude-opus-5-5` | Any Claude model id                           |
+| `THREEJS_MODEL`     | `claude-sonnet-5-5` | Fallback if the page does not send a known model. The bar can pick Sonnet 5.5, Opus 5.5, Fable 5.2, GPT Sol, Luna, or Astra. GPT models need `OPENAI_API_KEY`. |
 | `THREEJS_EFFORT`    | `medium`          | `low`, `medium`, `high`, …                    |
 | `PORT`              | `8787`            | The proxy's port                              |
 

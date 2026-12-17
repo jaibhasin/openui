@@ -15,50 +15,59 @@
   <body>
     <section id="stage" class="stage" aria-label="Scene"></section>
 
-    <aside id="drawer" class="drawer" hidden>
-      <div class="drawer-grid">
-        <section class="drawer-program">
-          <h2>Program</h2>
-          <pre id="raw" class="raw"></pre>
-        </section>
-        <section class="drawer-tools">
-          <h2>Events</h2>
-          <pre id="events" class="raw events"></pre>
-        </section>
-      </div>
+    <aside id="drawer" class="program-window">
+      <header class="program-head">
+        <h2 class="program-title">Program</h2>
+        <p id="program-line" class="program-line">Waiting for a stream</p>
+        <button id="program-min" type="button" aria-expanded="true" aria-label="Minimize program">
+          <span aria-hidden="true">▾</span>
+        </button>
+      </header>
+      <pre id="raw" class="raw"></pre>
+      <pre id="events" class="events" hidden></pre>
     </aside>
 
-    <footer class="dock">
+    <form id="live" class="composer">
       <p id="prompt" class="prompt"></p>
-      <div class="dock-row">
-        <span class="mark">threejs-lang</span>
-        <label class="field">
-          <span>Scene</span>
-          <select id="scene"></select>
-        </label>
-        <button id="replay" type="button">Replay</button>
-        <label class="field">
-          <span>Speed</span>
-          <select id="speed">
-            <option value="1">1×</option>
-            <option value="2">2×</option>
-            <option value="4">4×</option>
-            <option value="5" selected>5×</option>
-          </select>
-        </label>
-        <form id="live" class="live">
-          <input id="ask" placeholder="Ask for a scene" autocomplete="off" />
-          <button type="submit">Ask</button>
-        </form>
-        <span id="badge" class="badge"></span>
-        <button id="code" type="button" aria-expanded="false" aria-controls="drawer">Program</button>
-        <button id="present" type="button" title="Hide the controls. Press Esc to bring them back.">
-          Present
-        </button>
+      <input id="ask" placeholder="Ask for a scene" autocomplete="off" />
+      <div class="composer-tools">
+        <div class="pop model-slot">
+          <button
+            id="model-btn"
+            class="model-btn"
+            type="button"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            aria-controls="model-menu"
+          >
+            <span id="model-label">Sonnet 5.5</span>
+            <span class="caret" aria-hidden="true">▾</span>
+          </button>
+          <ul id="model-menu" class="panel model-menu" role="listbox" hidden></ul>
+        </div>
+        <div class="pop">
+          <button
+            id="scenes"
+            class="chip"
+            type="button"
+            aria-expanded="false"
+            aria-controls="scenes-panel"
+          >
+            Scenes
+          </button>
+          <div id="scenes-panel" class="panel" hidden>
+            <div class="panel-head">
+              <p>Past scenes</p>
+              <button id="replay" type="button">Replay</button>
+            </div>
+            <ul id="scenes-list" class="scene-list"></ul>
+          </div>
+        </div>
+        <p id="badge" class="badge"></p>
+        <button class="send" type="submit" aria-label="Ask">↑</button>
       </div>
-    </footer>
+    </form>
 
-    <button id="exit-present" class="exit-present" type="button" hidden>Show controls</button>
     <p id="event-live" class="event-live" hidden></p>
 
     <script type="module" src="/src/main.ts"></script>
