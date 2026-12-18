@@ -135,6 +135,9 @@ export function createWebGLBackend(): GpuBackend {
       renderer.render(scene, camera);
     },
     clear() {
+      // A Figure's background colour is drawn as a clear inside its box, and three.js leaves
+      // it as the clear colour. Reset to transparent first, or this wipe paints the whole page.
+      renderer.setClearColor(0, 0);
       // The scissor also limits clears, so turn it off to wipe the entire canvas.
       renderer.setScissorTest(false);
       renderer.clear(true, true, true);
