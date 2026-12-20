@@ -19,24 +19,24 @@ blades = Repeat(blade, 5, …)        │  │   lit 3D parts + Labels │  │ 
                                     └───────────────────────────────┘
 ```
 
-## Install (from the fork)
-
-The package isn't on npm yet. Build it from the fork's `feat/threejs-lang` branch:
+## Install
 
 ```sh
-git clone -b feat/threejs-lang https://github.com/jaibhasin/openui.git
-cd openui && pnpm install
-pnpm --filter @openuidev/threejs-lang build     # writes packages/threejs-lang/dist
+npm install openui-threejs three zod
 ```
 
-Inside this monorepo, depend on it with `"@openuidev/threejs-lang": "workspace:*"`. In another
-project, point at the built folder (`pnpm add file:../openui/packages/threejs-lang`) and add the
-peers: `pnpm add three zod`.
+It's on npm as [`openui-threejs`](https://www.npmjs.com/package/openui-threejs). `three` (0.170 or
+newer) and `zod` are peer dependencies. OpenUI's parser,
+[`@openuidev/lang-core`](https://www.npmjs.com/package/@openuidev/lang-core), comes with it.
+
+Inside this monorepo, the same package is `@openuidev/threejs-lang`: depend on it with
+`"@openuidev/threejs-lang": "workspace:*"` and build it with
+`pnpm --filter @openuidev/threejs-lang build`.
 
 ## Usage
 
 ```ts
-import { createRenderer, promptOptions, scenePromptLibrary, threeLibrary } from "@openuidev/threejs-lang";
+import { createRenderer, promptOptions, scenePromptLibrary, threeLibrary } from "openui-threejs";
 
 // Scene prompt: Figure, shapes, and a short control set. Render with the full library.
 const systemPrompt = scenePromptLibrary.prompt(promptOptions);
