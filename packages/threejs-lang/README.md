@@ -1,5 +1,9 @@
 # @openuidev/threejs-lang
 
+[![Watch the demo: one prompt becomes a live 3D scene](https://img.youtube.com/vi/7Uheo9pr99M/maxresdefault.jpg)](https://youtu.be/7Uheo9pr99M)
+
+**[Watch the demo on YouTube](https://youtu.be/7Uheo9pr99M)** · [Live demo site](https://openui-threejs-site.vercel.app/)
+
 A framework-free renderer that streams [OpenUI Lang](https://openui.com) into lit three.js scenes,
 2D sketch diagrams, photos and HTML UI controls. A model writes a short program; this package draws
 it while the program is still arriving, updating parts in place rather than redrawing the page.
