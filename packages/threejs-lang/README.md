@@ -1,4 +1,14 @@
-# @openuidev/threejs-lang
+# openui-threejs — One prompt, live 3D.
+
+> Streams OpenUI Lang into lit three.js scenes while the model is still typing.
+
+[![npm](https://img.shields.io/npm/v/openui-threejs?label=npm&color=cb3837)](https://www.npmjs.com/package/openui-threejs)
+[![three.js](https://img.shields.io/badge/three.js-%E2%89%A50.170-000000?logo=threedotjs)](https://threejs.org)
+[![OpenUI Lang](https://img.shields.io/badge/built%20on-OpenUI%20Lang-1f6feb)](https://www.openui.com/docs/openui-lang/syntax)
+[![Burn the Chat](https://img.shields.io/badge/Burn%20the%20Chat-Renderer%20track-ff5a1f)](https://www.burnthechat.com)
+[![license](https://img.shields.io/badge/license-MIT-7c3aed)](https://github.com/jaibhasin/openui/blob/feat/threejs-lang/LICENSE)
+[![site](https://img.shields.io/badge/site-openui--threejs--site.vercel.app-14b8a6)](https://openui-threejs-site.vercel.app/)
+[![demo video](https://img.shields.io/badge/demo-YouTube-ff0000?logo=youtube)](https://youtu.be/7Uheo9pr99M)
 
 [![Watch the demo: one prompt becomes a live 3D scene](https://img.youtube.com/vi/7Uheo9pr99M/maxresdefault.jpg)](https://youtu.be/7Uheo9pr99M)
 
