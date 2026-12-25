@@ -10,6 +10,8 @@
  *   @Each($todos, "t", Toggle("done", t.text, t.done,
  *     @Set($todos, @Each($todos, "x", x.id == t.id ? @Merge(x, {done: !x.done}) : x))))
  *
+ * There it looks like a box to tick, since a column of switches reads as settings, not as a list.
+ *
  * Where it sits: a leaf "html" component bound through fields.ts like Input; it writes real
  * booleans (`true`/`false`), not strings. Not part of the spec test library; added for 3D scenes.
  */
@@ -70,6 +72,7 @@ const toggle: ThreeComponent<ToggleProps, ToggleInstance> = {
     inst.props = props;
     // With its own action it is no form field, so it leaves no default behind in the state.
     const controlled = props.onSwitch != null;
+    inst.root.classList.toggle("oui3-toggle--item", controlled);
     field.sync(controlled ? { name: props.name } : props);
     el.name = String(props.name ?? "");
     inst.caption.textContent = props.label == null ? "" : String(props.label);

@@ -159,6 +159,7 @@ root = Stack(@Each($todos, "t", Toggle("done", t.text, t.done, @Set($todos, @Eac
     await h.settle();
     const boxes = () => [...h.container.querySelectorAll<HTMLInputElement>(".oui3-toggle-input")];
     expect(boxes().map((b) => b.checked)).toEqual([false, true]);
+    expect(boxes()[0]!.closest(".oui3-toggle--item")).not.toBeNull(); // a box to tick, not a switch
     boxes()[0]!.click();
     await h.settle();
     expect(boxes().map((b) => b.checked)).toEqual([true, true]);

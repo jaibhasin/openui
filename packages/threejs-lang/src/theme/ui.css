@@ -286,6 +286,27 @@
 .oui3-toggle .oui3-field-label {
   color: var(--oui3-ink);
 }
+/* An item of a list: a box with a tick. */
+.oui3-toggle--item .oui3-toggle-track {
+  width: 22px;
+  border-radius: 7px;
+}
+.oui3-toggle--item .oui3-toggle-track::after,
+.oui3-toggle--item .oui3-toggle-input:checked ~ .oui3-toggle-track::after {
+  top: 2px;
+  left: 6px;
+  width: 6px;
+  height: 11px;
+  border: solid var(--oui3-ink);
+  border-width: 0 2.5px 2.5px 0;
+  border-radius: 1px;
+  background: none;
+  transform: rotate(42deg);
+  opacity: 0;
+}
+.oui3-toggle--item .oui3-toggle-input:checked ~ .oui3-toggle-track::after {
+  opacity: 1;
+}
 
 /* ── Tabs ── */
 .oui3-tabs {
