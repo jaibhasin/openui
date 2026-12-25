@@ -70,13 +70,13 @@ export function mount(
   const gpu = createNoopBackend();
   const entries: ViewportEntry[] = [];
   const renderer = createRenderer(container, { library, gpu, fontUrl: null, ...options });
-  const shared = acquireSharedRenderer();
+  // The renderer starts it with its first Figure. Tests watch it from the beginning.
+  const shared = acquireSharedRenderer(gpu);
   const register = shared.register.bind(shared);
   vi.spyOn(shared, "register").mockImplementation((entry) => {
     entries.push(entry);
     return register(entry);
   });
-  shared.release();
   const figureRoot = (n = 0) => entries[n]!.scene.getObjectByName("figure-root") as THREE.Group;
   return {
     container,
@@ -99,6 +99,7 @@ export function mount(
     },
     dispose() {
       renderer.dispose();
+      shared.release();
       container.remove();
       __resetSharedRendererForTests();
     },

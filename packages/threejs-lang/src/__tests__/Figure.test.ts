@@ -65,7 +65,7 @@ describe("Figure", () => {
   it("registers exactly one viewport and unregisters it on dispose", () => {
     const gpu = createNoopBackend();
     const r = createRenderer(container, { library: lib, gpu });
-    const shared = acquireSharedRenderer();
+    const shared = acquireSharedRenderer(gpu);
     const unregister = vi.fn();
     const register = vi.spyOn(shared, "register").mockImplementation(() => unregister);
     r.update(program, true);

@@ -21,7 +21,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DRenderer, type CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { z } from "zod/v4";
 import type { ViewportRect } from "../gpu/backend";
-import { acquireSharedRenderer, type SharedRenderer } from "../gpu/sharedRenderer";
+import type { SharedRenderer } from "../gpu/sharedRenderer";
 import { defineComponent, type ThreeComponent } from "../library";
 import { prefersReducedMotion, tween } from "../loop/tween";
 import { createTypewriter, type Typewriter } from "../loop/typewriter";
@@ -154,7 +154,7 @@ const figure: ThreeComponent<FigureProps, FigureInstance> = {
     const contactShadow = createContactShadow();
     scene.add(contactShadow.mesh);
 
-    const shared = acquireSharedRenderer();
+    const shared = ctx.sharedRenderer();
     scene.environment = shared.environment();
     scene.environmentIntensity = 0.9;
 
@@ -394,7 +394,6 @@ const figure: ThreeComponent<FigureProps, FigureInstance> = {
     inst.unregister();
     inst.controls.dispose();
     inst.disposeExtras();
-    inst.shared.release();
   },
 
   node: (inst) => inst.el,
