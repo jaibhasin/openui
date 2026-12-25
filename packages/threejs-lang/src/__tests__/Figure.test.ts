@@ -120,6 +120,21 @@ describe("Figure", () => {
     r.dispose();
   });
 
+  it("looks from the front, or from the side that `turn` asks for", async () => {
+    const r = createRenderer(container, { library: lib, gpu: createNoopBackend() });
+    /** How many degrees to the right of the front the camera stands. */
+    const seenFrom = async (options: string) => {
+      r.update(`root = Figure("Board", [p], ${options})\np = Probe()`, false);
+      await Promise.resolve();
+      const { x, z } = seen.ctx!.figure!.camera.position;
+      return Math.round((Math.atan2(x, z) * 180) / Math.PI);
+    };
+    expect(await seenFrom("{tilt: 60, turn: 0}")).toBe(0);
+    expect(await seenFrom("{tilt: 60, turn: -90}")).toBe(-90);
+    expect(await seenFrom("{tilt: 60}")).toBe(29);
+    r.dispose();
+  });
+
   it("frames the camera on the parts after they mount", async () => {
     const r = createRenderer(container, { library: lib, gpu: createNoopBackend() });
     r.update('root = Figure("t", [c, p])\nc = Cube(4)\np = Probe()', false);

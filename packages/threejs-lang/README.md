@@ -117,19 +117,19 @@ reply is still streaming.
 
 **3D figure, shapes and assemblies**
 
-| Component | Arguments                                                                       | Example                                                                       |
-| --------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Figure    | `title?, children[], options?{tilt, spin, height, background, outline, shadow}` | `Figure("Desk fan", [fan, lHub], {height: 320, tilt: 25})`                    |
-| Box       | `size?, at?, mat?, options?, onClick?`                                          | `Box([1.6, 0.06, 1], [0, 0, 0], "paint:#2F6B3A")`                             |
-| Cyl       | `r?, h?, at?, mat?, options?{axis, rTop, segments, …}, onClick?`                | `Cyl(0.02, 0.12, [0, 0.09, 0.4], "gold")`                                     |
-| Sphere    | `r?, at?, mat?, options?, onClick?`                                             | `Sphere(0.07, [0, 0, 0], "chrome")`                                           |
-| Torus     | `r?, tube?, at?, mat?, options?, onClick?` (flat in x–z)                        | `Torus(0.4, 0.02, [0, 0, 0], "steel", {rotate: [90, 0, 0]})`                  |
-| Plane     | `size?(Vec2), at?, mat?, options?, onClick?`                                    | `Plane([2, 2], [0, 0, 0], "ceramic")`                                         |
-| Tube      | `points[], radius?, at?, mat?, options?, onClick?`                              | `Tube([[0, 0, 0], [0, 0.6, 0], [0.3, 0.9, 0]], 0.02, [0, 0, 0], "chrome")`    |
-| Lathe     | `profile[](Vec2 r,y), at?, mat?, options?{axis, segments, …}, onClick?`         | `Lathe([[0, 0], [0.3, 0], [0.08, 0.09]], [0, 0, 0], "black")`                 |
-| Extrude   | `outline[](Vec2), depth?, at?, mat?, options?, onClick?`                        | `Extrude([[0, 0], [0.2, -0.05], [0.2, 0.05]], 0.01, [0, 0, 0], "plastic")`    |
-| Group     | `children[], at?, options?{spin, spinAxis, explode, …}, onClick?`               | `Group([pcb, chip], [0, 0, 0], {explode: $explode})`                          |
-| Repeat    | `part, count, layout?{ring \| line}, at?, options?`                             | `Repeat(blade, 5, {ring: {radius: 0.17, axis: "z"}}, [0, 0, 0], {spin: 1.5})` |
+| Component | Arguments                                                                             | Example                                                                       |
+| --------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Figure    | `title?, children[], options?{tilt, turn, spin, height, background, outline, shadow}` | `Figure("Desk fan", [fan, lHub], {height: 320, tilt: 25})`                    |
+| Box       | `size?, at?, mat?, options?, onClick?`                                                | `Box([1.6, 0.06, 1], [0, 0, 0], "paint:#2F6B3A")`                             |
+| Cyl       | `r?, h?, at?, mat?, options?{axis, rTop, segments, …}, onClick?`                      | `Cyl(0.02, 0.12, [0, 0.09, 0.4], "gold")`                                     |
+| Sphere    | `r?, at?, mat?, options?, onClick?`                                                   | `Sphere(0.07, [0, 0, 0], "chrome")`                                           |
+| Torus     | `r?, tube?, at?, mat?, options?, onClick?` (flat in x–z)                              | `Torus(0.4, 0.02, [0, 0, 0], "steel", {rotate: [90, 0, 0]})`                  |
+| Plane     | `size?(Vec2), at?, mat?, options?, onClick?`                                          | `Plane([2, 2], [0, 0, 0], "ceramic")`                                         |
+| Tube      | `points[], radius?, at?, mat?, options?, onClick?`                                    | `Tube([[0, 0, 0], [0, 0.6, 0], [0.3, 0.9, 0]], 0.02, [0, 0, 0], "chrome")`    |
+| Lathe     | `profile[](Vec2 r,y), at?, mat?, options?{axis, segments, …}, onClick?`               | `Lathe([[0, 0], [0.3, 0], [0.08, 0.09]], [0, 0, 0], "black")`                 |
+| Extrude   | `outline[](Vec2), depth?, at?, mat?, options?, onClick?`                              | `Extrude([[0, 0], [0.2, -0.05], [0.2, 0.05]], 0.01, [0, 0, 0], "plastic")`    |
+| Group     | `children[], at?, options?{spin, spinAxis, explode, …}, onClick?`                     | `Group([pcb, chip], [0, 0, 0], {explode: $explode})`                          |
+| Repeat    | `part, count, layout?{ring \| line}, at?, options?`                                   | `Repeat(blade, 5, {ring: {radius: 0.17, axis: "z"}}, [0, 0, 0], {spin: 1.5})` |
 
 Materials (`mat`) are presets — `alu`, `steel`, `chrome`, `black`, `plastic`, `rubber`, `glass`,
 `gold`, `copper`, `ceramic` — `paint:#hex`, `glow:#hex` for lit-up parts, `wire:#hex` for a
