@@ -2,6 +2,7 @@
 import { createParser } from "@openuidev/lang-core";
 import { describe, expect, it } from "vitest";
 import specText from "../../../../spec/fixtures/1.0/library.json?raw";
+import { standardFunctions } from "../functions/standard";
 import { fullPromptOptions, promptOptions } from "../libraries/promptOptions";
 import { sceneLibrary } from "../libraries/sceneLibrary";
 import { scenePromptLibrary, threeLibrary } from "../libraries/threeLibrary";
@@ -75,14 +76,14 @@ describe("uiLibrary", () => {
     }
   });
 
-  it("holds the spec's children union plus Slider, Toggle and Tabs", () => {
+  it("holds the spec's children union plus Slider, Toggle, Tabs and Timer", () => {
     const defs = uiLibrary.toJSONSchema().$defs! as Record<string, any>;
     const refs = (name: string) =>
       (defs[name].properties.children.items.anyOf as { $ref: string }[]).map((r) =>
         r.$ref.split("/").pop(),
       );
     for (const name of ["Stack", "Card", "Form"]) {
-      expect(refs(name)).toEqual([...SPEC_COMPONENTS, "Slider", "Toggle", "Tabs"]);
+      expect(refs(name)).toEqual([...SPEC_COMPONENTS, "Slider", "Toggle", "Tabs", "Timer"]);
     }
   });
 
@@ -132,10 +133,20 @@ describe("threeLibrary", () => {
     expect(fullPrompt).not.toContain("Shape toolkit:");
   });
 
+  it("the full prompt teaches the standard functions and Timer; the scene prompt stays without", () => {
+    for (const { name } of standardFunctions) {
+      expect(fullPrompt).toContain(`@${name}(`);
+      expect(scenePrompt).not.toContain(`@${name}(`);
+    }
+    expect(fullPrompt).toContain("Timer(");
+    expect(scenePrompt).not.toContain("Timer(");
+  });
+
   it("uses no reserved name for a component or action", () => {
     const names = [
       ...Object.keys(threeLibrary.components),
       ...Object.keys(threeLibrary.actions ?? {}),
+      ...Object.keys(threeLibrary.functions ?? {}),
       ...Object.keys(sceneLibrary.components),
     ];
     for (const name of names) expect(RESERVED).not.toContain(name);

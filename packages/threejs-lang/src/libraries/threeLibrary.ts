@@ -39,20 +39,24 @@ export const threeGroups = [...sceneGroups, ...(uiLibrary.componentGroups ?? [])
  * under "Other" in the prompt. Re-create the library from the extended (already rebound)
  * components, adding the scene's groups.
  */
-export const threeLibrary = createLibrary({
+const definition = {
   components: Object.values(extended.components),
   componentGroups: threeGroups,
   actions: Object.values(extended.actions),
-  functions: Object.values(extended.functions),
   root: extended.root,
+};
+export const threeLibrary = createLibrary({
+  ...definition,
+  functions: Object.values(extended.functions),
 });
 
 /**
  * The library the live/demo system prompt is generated from.
  *
  * Rendering still uses `threeLibrary`, so a program that mentions a table or a form still
- * draws. The prompt the model sees does not teach those components: forms, tables, tabs, and
- * sketch diagrams are removed here, and lang-core drops them from every parent union too.
+ * draws. The prompt the model sees does not teach those components: forms, tables, tabs, timers
+ * and sketch diagrams are removed here, and lang-core drops them from every parent union too. It
+ * leaves the standard functions out as well: a scene to look at doesn't change its own data.
  * Pair it with `promptOptions`. Use `threeLibrary.prompt(fullPromptOptions)` when the recording
  * has to show the rest of the spec.
  */
@@ -67,6 +71,7 @@ const SCENE_PROMPT_OMIT = [
   "Table",
   "Col",
   "Tabs",
+  "Timer",
   "Paper",
   "Node",
   "Arrow",
@@ -74,6 +79,6 @@ const SCENE_PROMPT_OMIT = [
   "Photo",
 ];
 
-export const scenePromptLibrary = threeLibrary.extend({
+export const scenePromptLibrary = createLibrary(definition).extend({
   components: { remove: SCENE_PROMPT_OMIT },
 });

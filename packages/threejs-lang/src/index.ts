@@ -50,6 +50,10 @@ export { slotted } from "./libraries/slotted";
 export { scenePromptLibrary, threeLibrary } from "./libraries/threeLibrary";
 export { Card, Form, Stack, Tabs, uiLibrary } from "./libraries/uiLibrary";
 
+// ─── Functions ───
+
+export { standardFunctions } from "./functions/standard";
+
 // ─── Scene ───
 
 export { Arrow3D } from "./scene/callouts/Arrow3D";
@@ -82,4 +86,5 @@ export { Col, Table } from "./ui/Table";
 export { makeTabs } from "./ui/Tabs";
 export { Tag } from "./ui/Tag";
 export { Text } from "./ui/Text";
+export { Timer } from "./ui/Timer";
 export { Toggle } from "./ui/Toggle";
