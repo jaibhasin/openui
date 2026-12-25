@@ -54,6 +54,10 @@ export interface Program {
   readonly problems: readonly OpenUIError[];
   /** The `$variables` and form values as they are now. */
   readonly state: Record<string, unknown>;
+  /** Statements that nothing shows or uses, such as a Timer that was left out of every list. */
+  readonly unused: string[];
+  /** Everything on the page now, in reading order, with its values worked out. */
+  readonly elements: ElementNode[];
   /** What can be tapped now, by the name that `tap` takes. */
   readonly targets: string[];
   /** The value of an expression. It may name the program's statements. Throws when it is invalid. */
@@ -154,6 +158,10 @@ export function createProgram({
     get state() {
       const all = Object.entries(out.view.store.getSnapshot() as Record<string, unknown>);
       return Object.fromEntries(all.filter(([name]) => !name.startsWith("__")));
+    },
+    unused: meta?.orphaned ?? [],
+    get elements() {
+      return [...elements()];
     },
     get targets() {
       return [...new Set([...targets()].map(({ name }) => name))];

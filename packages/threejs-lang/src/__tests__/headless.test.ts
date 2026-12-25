@@ -90,4 +90,13 @@ ask = Button("Ask", @ToAssistant("What now?"))`,
     await p.tap("Ask");
     expect(events[0]?.humanFriendlyMessage).toBe("What now?");
   });
+
+  it("shows what is on the page, and what was left off it", () => {
+    const p = start(`root = Stack([Text("Score " + $n, "heading")])
+$n = 3
+tick = Timer(1, @Set($n, $n + 1))`);
+    expect(p.elements.map((e) => e.typeName)).toEqual(["Stack", "Text"]);
+    expect(p.elements[1]!.props).toMatchObject({ text: "Score 3" });
+    expect(p.unused).toEqual(["tick"]);
+  });
 });
