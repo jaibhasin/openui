@@ -79,7 +79,7 @@ Other options of `createRenderer(container, options)`:
 
 ## Components
 
-`threeLibrary` has 37 components. Arguments are positional; `?` marks an optional one. `Vec3` is
+`threeLibrary` has 39 components. Arguments are positional; `?` marks an optional one. `Vec3` is
 `[x, y, z]` in metres with y up; `Vec2` is `[x, y]`. Every 3D part shares the same `options`:
 `{rotate (degrees), scale, bevel, name, hidden, opacity, pulse, outline}`.
 
