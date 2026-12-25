@@ -170,13 +170,13 @@ A program can hold a whole small app: a list that is typed into, a game with an 
 Its state sits in `$variables`, its rules are plain expressions over them, and a tap runs `@Set`. For that,
 both libraries add a few general functions to the ones OpenUI Lang has built in:
 
-| For    | Functions                                                                      |
-| ------ | ------------------------------------------------------------------------------ |
-| Lists  | `@Range @Concat @Replace(list, index, value) @Slice @Includes @Shuffle @Merge` |
-| Text   | `@Split @Join @Lower`                                                          |
-| Chance | `@Random(min, max)`                                                            |
-| Time   | `@Now()`, in seconds, for clocks that must be right after a pause              |
-| Sums   | `@Pow @Sqrt @Sin @Cos` (degrees)                                               |
+| For    | Functions                                                                                 |
+| ------ | ----------------------------------------------------------------------------------------- |
+| Lists  | `@Range @Concat @Replace(list, index, value) @Slice @Includes @Shuffle @Merge`            |
+| Text   | `@Split @Join @Lower`                                                                     |
+| Chance | `@Random(min, max)`                                                                       |
+| Time   | `@Now()`, with `.date .hour .minute .seconds …`, for clocks that stay right after a pause |
+| Sums   | `@Pow @Sqrt @Sin @Cos` (degrees)                                                          |
 
 ```
 root = Stack([fig, bar])
@@ -198,6 +198,19 @@ const r = createRenderer(el, {
 r.update(program, false);
 await r.run('@Set($side, "Tails")'); // what a Button with this action would do
 r.read("$side"); // "Tails": the value of any expression, with the program's own names
+```
+
+A program also runs without a page, so a server or a test can check one before anybody sees it. This
+entry loads no three.js:
+
+```ts
+import { createProgram } from "openui-threejs/headless";
+
+const p = createProgram({ library, program, initialState });
+await p.tap("Toss"); // presses the Button with this label, or a 3D part by its name
+await p.tick(); // every running Timer goes off once
+p.read("$turns"); // 1
+p.problems; // what is wrong with the program: unknown names, bad arguments, failing sums
 ```
 
 A `$variable`'s starting value is worked out by the parser, which knows only the built-in functions. A
