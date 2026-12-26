@@ -15,7 +15,8 @@
  *   dispose  unmount(), dispose every instance, release the shared WebGL renderer, remove the DOM
  *
  * The HTML root layer (div.openui-three-root) fills the container; Figures inside it register
- * viewports with the page-wide shared WebGL canvas (gpu/sharedRenderer.ts).
+ * viewports with the page-wide shared WebGL canvas (gpu/sharedRenderer.ts). WebGL starts with the
+ * first Figure: a program of only text and controls never pays for it.
  */
 import type { ActionEvent, OpenUIError, ParseResult } from "@openuidev/lang-core";
 import {
@@ -28,6 +29,7 @@ import type { GpuBackend } from "./gpu/backend";
 import { acquireSharedRenderer, type SharedRenderer } from "./gpu/sharedRenderer";
 import type { ChildHost, Library } from "./library";
 import { createFrameLoop } from "./loop/frameLoop";
+import { createProgramReader, type ProgramReader } from "./program";
 import { createPartRegistry, type RenderContext } from "./reconciler/context";
 import { createReconciler, type Reconciler } from "./reconciler/reconcile";
 import { createGeometryCache } from "./scene/geometryCache";
@@ -59,6 +61,18 @@ export interface ThreeRendererOptions {
 export interface ThreeRenderer {
   /** Call on every chunk, and once more with isStreaming=false when the reply ends. */
   update(text: string | null, isStreaming: boolean): void;
+  /**
+   * Run an action in the running program, written as a Button's would be:
+   * `run('@Set($count, $count + 1)')`. It may name the program's variables and statements. For a
+   * voice command or an assistant that acts in the UI. Rejects, and changes nothing, when the action
+   * is invalid or the reply is still streaming.
+   */
+  run(action: string): Promise<void>;
+  /**
+   * The current value of an expression in the running program: `read("$todos")`, `read("winner")`.
+   * Throws when it is invalid or nothing has been drawn yet.
+   */
+  read(expression: string): unknown;
   /** Release GPU resources, listeners and DOM. Later calls do nothing. */
   dispose(): void;
 }
@@ -81,7 +95,8 @@ export function createRenderer(
     }),
   });
 
-  const shared: SharedRenderer = acquireSharedRenderer(opts.gpu);
+  // Held from the first Figure until dispose, so removing and adding one doesn't restart WebGL.
+  let shared: SharedRenderer | null = null;
   const doc = container.ownerDocument;
   injectTheme(doc, { fontUrl: opts.fontUrl });
   const root = doc.createElement("div");
@@ -91,7 +106,7 @@ export function createRenderer(
 
   const loop = createFrameLoop();
   // Every drawn frame of this renderer (animations, tweens) also redraws the shared canvas.
-  const stopFrameHook = loop.onFrame(() => shared.requestFrame());
+  const stopFrameHook = loop.onFrame(() => shared?.requestFrame());
 
   // The base context; `view` is replaced on each render (lang-core keeps its identity while
   // text streams, but a new response may bring a new one).
@@ -103,6 +118,7 @@ export function createRenderer(
     materials: createMaterialCache(),
     geometries: createGeometryCache(),
     loop,
+    sharedRenderer: () => (shared ??= acquireSharedRenderer(opts.gpu)),
     parts: createPartRegistry(),
     resolveImage: opts.resolveImage,
     enterAnimation: opts.enterAnimation,
@@ -153,7 +169,26 @@ export function createRenderer(
     });
   });
 
+  let reader: ProgramReader | null = null;
+  /** The program and how to read it, for run() and read(). */
+  function running(): { reader: ProgramReader; program: string } {
+    if (disposed || !mounted || text === null) throw new Error("No program is running");
+    return { reader: (reader ??= createProgramReader(opts.library)), program: text };
+  }
+
   return {
+    async run(action) {
+      const { reader, program } = running();
+      if (streaming) throw new Error("The reply is still streaming");
+      const plan = reader.plan(action, program, base.view);
+      await base.view.triggerAction("", undefined, plan);
+      // Notifications draw on the next microtask. Whoever awaits this sees the result on the page.
+      render();
+    },
+    read(expression) {
+      const { reader, program } = running();
+      return reader.read(expression, program, base.view);
+    },
     update(nextText, isStreaming) {
       if (disposed) return;
       text = nextText;
@@ -171,7 +206,7 @@ export function createRenderer(
       base.materials.disposeAll();
       base.geometries.disposeAll();
       root.remove();
-      shared.release();
+      shared?.release();
     },
   };
 }

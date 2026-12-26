@@ -9,6 +9,9 @@
  * Inside a Form, a primary Button first asks the Form's validator to check every field
  * (fields.ts explains the flow). If any field fails, its message appears and the action is not
  * run. Like every control, the Button is disabled while the reply streams.
+ *
+ * A Button whose action has no steps, `Action([])`, has nothing to do right now and is disabled
+ * too: a taken square, "Next" on the last page. (No action at all still talks to the assistant.)
  */
 import { ACTION_STEPS, action, defineAction, steps, type ActionPlan } from "@openuidev/lang-core";
 import { z } from "zod/v4";
@@ -57,6 +60,12 @@ function needsValidation(plan: unknown): boolean {
       s.type === "custom_action" ||
       (s.type === ACTION_STEPS.Run && s.refType === "mutation"),
   );
+}
+
+/** An action plan with no steps: there is nothing to press for. */
+function isIdle(plan: unknown): boolean {
+  const stepsOf = (plan as ActionPlan | null | undefined)?.steps;
+  return Array.isArray(stepsOf) && stepsOf.length === 0;
 }
 
 /** Run the main action. `ctx` is mutated in place each pass, so these reads are current. */
@@ -114,7 +123,7 @@ const button: ThreeComponent<ButtonProps, ButtonInstance> = {
     inst.main.classList.toggle("oui3-button--secondary", secondary);
     inst.main.classList.toggle("oui3-button--primary", !secondary);
     const streaming = ctx.view.isStreaming;
-    inst.main.disabled = streaming;
+    inst.main.disabled = streaming || isIdle(props.action);
     inst.share.disabled = streaming;
     inst.share.hidden = !props.share;
     if (props.share) {

@@ -4,6 +4,8 @@ import type { RendererView } from "@openuidev/lang-core/runtime";
 import * as THREE from "three";
 import { vi, type Mock } from "vitest";
 import { z } from "zod/v4";
+import { createNoopBackend } from "../gpu/backend";
+import { acquireSharedRenderer } from "../gpu/sharedRenderer";
 import { createLibrary, defineComponent, type ThreeComponent } from "../library";
 import { createFrameLoop } from "../loop/frameLoop";
 import { createPartRegistry, type RenderContext } from "../reconciler/context";
@@ -169,6 +171,7 @@ export function baseContext(
     materials: createMaterialCache(),
     geometries: createGeometryCache(),
     loop: createFrameLoop(() => 0),
+    sharedRenderer: () => acquireSharedRenderer(createNoopBackend()),
     parts: createPartRegistry(),
     ...overrides,
   };

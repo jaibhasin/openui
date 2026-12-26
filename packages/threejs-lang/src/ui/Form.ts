@@ -6,6 +6,10 @@
  * context sets `formName`, so every Input/Select/… below it stores its value under that name
  * (`view.setFieldValue(formName, …)`). It also owns one FieldValidator, registered in fields.ts
  * so descendants can find it; fields.ts explains the validation flow step by step.
+ *
+ * Enter in a text field presses the Form's main Button: its first primary one, as a web page's
+ * Enter presses the first submit button. It is a real click, so the rules are checked and the
+ * action runs in one place only (Button.ts). A Form without a primary Button ignores Enter.
  */
 import { z } from "zod/v4";
 import { defineComponent, type ThreeComponent } from "../library";
@@ -27,14 +31,26 @@ interface FormInstance {
   registeredKey: [unknown, string] | null;
 }
 
+function pressMainButton(form: HTMLFormElement, e: KeyboardEvent): void {
+  // While someone composes Japanese or Hindi, Enter only accepts the word they are typing.
+  if (e.key !== "Enter" || e.isComposing) return;
+  const field = e.target as HTMLElement;
+  // A field of a Form inside this one belongs to that one.
+  if (!field.matches(".oui3-input") || field.closest("form") !== form) return;
+  e.preventDefault();
+  const buttons = [...form.querySelectorAll<HTMLButtonElement>(".oui3-button--primary")];
+  buttons.find((button) => button.closest("form") === form)?.click();
+}
+
 const form: ThreeComponent<FormProps, FormInstance> = {
   kind: "html",
   create() {
     const el = document.createElement("form");
     el.className = "oui3-form";
     el.noValidate = true;
-    // Enter in a text field would submit the page; submitting is a Button's job.
+    // The browser's own submit would reload the page.
     el.addEventListener("submit", (e) => e.preventDefault());
+    el.addEventListener("keydown", (e) => pressMainButton(el, e));
     return {
       el,
       name: undefined,

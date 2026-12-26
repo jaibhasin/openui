@@ -65,7 +65,7 @@ describe("Figure", () => {
   it("registers exactly one viewport and unregisters it on dispose", () => {
     const gpu = createNoopBackend();
     const r = createRenderer(container, { library: lib, gpu });
-    const shared = acquireSharedRenderer();
+    const shared = acquireSharedRenderer(gpu);
     const unregister = vi.fn();
     const register = vi.spyOn(shared, "register").mockImplementation(() => unregister);
     r.update(program, true);
@@ -117,6 +117,21 @@ describe("Figure", () => {
       zIndex(canvas.canvas.style.zIndex || "var(--oui3-canvas-z, 10)"),
     );
     canvas.release();
+    r.dispose();
+  });
+
+  it("looks from the front, or from the side that `turn` asks for", async () => {
+    const r = createRenderer(container, { library: lib, gpu: createNoopBackend() });
+    /** How many degrees to the right of the front the camera stands. */
+    const seenFrom = async (options: string) => {
+      r.update(`root = Figure("Board", [p], ${options})\np = Probe()`, false);
+      await Promise.resolve();
+      const { x, z } = seen.ctx!.figure!.camera.position;
+      return Math.round((Math.atan2(x, z) * 180) / Math.PI);
+    };
+    expect(await seenFrom("{tilt: 60, turn: 0}")).toBe(0);
+    expect(await seenFrom("{tilt: 60, turn: -90}")).toBe(-90);
+    expect(await seenFrom("{tilt: 60}")).toBe(29);
     r.dispose();
   });
 

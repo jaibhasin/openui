@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRenderer } from "../createRenderer";
 import { createNoopBackend } from "../gpu/backend";
 import { __resetSharedRendererForTests } from "../gpu/sharedRenderer";
+import { threeLibrary } from "../libraries/threeLibrary";
 import { captured, resetSpies, spies, testLibrary } from "./testLibrary";
 
 let container: HTMLElement;
@@ -61,7 +62,6 @@ describe("createRenderer", () => {
     const r = createRenderer(container, { library: testLibrary, gpu });
     r.update(program.slice(0, 30), true);
     r.dispose();
-    expect(gpu.calls.dispose).toBe(1);
     expect(container.querySelector(".openui-three-root")).toBeNull();
     const creates = spies.create.mock.calls.length;
     expect(() => r.update(program, false)).not.toThrow();
@@ -78,6 +78,20 @@ describe("createRenderer", () => {
     await Promise.resolve();
     expect(container.querySelector(".box2")!.textContent).toBe("2");
     r.dispose();
+  });
+
+  it("starts WebGL with the first Figure, and keeps it until dispose", () => {
+    const gpu = createNoopBackend();
+    const r = createRenderer(container, { library: threeLibrary, gpu });
+    r.update('root = Card("To-do", [Text("Buy milk")])', false);
+    expect(gpu.canvas.isConnected).toBe(false);
+    r.update('root = Card("To-do", [Figure("Box", [Box([1, 1, 1])])])', false);
+    expect(gpu.canvas.isConnected).toBe(true);
+    r.update('root = Card("To-do", [Text("Buy milk")])', false);
+    expect(gpu.calls.dispose).toBe(0);
+    r.dispose();
+    expect(gpu.calls.dispose).toBe(1);
+    expect(gpu.canvas.isConnected).toBe(false);
   });
 
   it("injects the theme once", () => {

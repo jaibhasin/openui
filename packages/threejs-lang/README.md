@@ -79,7 +79,7 @@ Other options of `createRenderer(container, options)`:
 
 ## Components
 
-`threeLibrary` has 36 components. Arguments are positional; `?` marks an optional one. `Vec3` is
+`threeLibrary` has 39 components. Arguments are positional; `?` marks an optional one. `Vec3` is
 `[x, y, z]` in metres with y up; `Vec2` is `[x, y]`. Every 3D part shares the same `options`:
 `{rotate (degrees), scale, bevel, name, hidden, opacity, pulse, outline}`.
 
@@ -105,24 +105,31 @@ Other options of `createRenderer(container, options)`:
 | Select     | `name, items[], value?`                   | `Select("size", [s, m], $size)`                                            |
 | SelectItem | `value, label`                            | `SelectItem("m", "Medium")`                                                |
 | Slider     | `name, min?, max?, step?, value?, label?` | `Slider("explode", 0, 1, 0.01, $explode, "Explode")`                       |
-| Toggle     | `name, label, value?`                     | `Toggle("showCase", "Show case", $showCase)`                               |
+| Toggle     | `name, label, value?, onSwitch?`          | `Toggle("showCase", "Show case", $showCase)`                               |
 | Button     | `label, action?, variant?, share?`        | `Button("Reset", @Reset($explode), "secondary")`                           |
+| Timer      | `seconds, action, running?`               | `Timer(1, @Set($left, $left - 1), $left > 0)`                              |
+
+Enter in a Form presses its first primary Button. A Button whose action is `Action([])` has nothing to
+do, so it is disabled. A Toggle bound to a `$variable` writes it by itself; one that stands for an item of
+a list says in `onSwitch` how to change the list. `Timer` draws nothing: it runs its action every so many
+seconds while `running` holds (0 seconds means once), and stands still while the page is hidden or the
+reply is still streaming.
 
 **3D figure, shapes and assemblies**
 
-| Component | Arguments                                                                       | Example                                                                       |
-| --------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Figure    | `title?, children[], options?{tilt, spin, height, background, outline, shadow}` | `Figure("Desk fan", [fan, lHub], {height: 320, tilt: 25})`                    |
-| Box       | `size?, at?, mat?, options?, onClick?`                                          | `Box([1.6, 0.06, 1], [0, 0, 0], "paint:#2F6B3A")`                             |
-| Cyl       | `r?, h?, at?, mat?, options?{axis, rTop, segments, …}, onClick?`                | `Cyl(0.02, 0.12, [0, 0.09, 0.4], "gold")`                                     |
-| Sphere    | `r?, at?, mat?, options?, onClick?`                                             | `Sphere(0.07, [0, 0, 0], "chrome")`                                           |
-| Torus     | `r?, tube?, at?, mat?, options?, onClick?` (flat in x–z)                        | `Torus(0.4, 0.02, [0, 0, 0], "steel", {rotate: [90, 0, 0]})`                  |
-| Plane     | `size?(Vec2), at?, mat?, options?, onClick?`                                    | `Plane([2, 2], [0, 0, 0], "ceramic")`                                         |
-| Tube      | `points[], radius?, at?, mat?, options?, onClick?`                              | `Tube([[0, 0, 0], [0, 0.6, 0], [0.3, 0.9, 0]], 0.02, [0, 0, 0], "chrome")`    |
-| Lathe     | `profile[](Vec2 r,y), at?, mat?, options?{axis, segments, …}, onClick?`         | `Lathe([[0, 0], [0.3, 0], [0.08, 0.09]], [0, 0, 0], "black")`                 |
-| Extrude   | `outline[](Vec2), depth?, at?, mat?, options?, onClick?`                        | `Extrude([[0, 0], [0.2, -0.05], [0.2, 0.05]], 0.01, [0, 0, 0], "plastic")`    |
-| Group     | `children[], at?, options?{spin, spinAxis, explode, …}, onClick?`               | `Group([pcb, chip], [0, 0, 0], {explode: $explode})`                          |
-| Repeat    | `part, count, layout?{ring \| line}, at?, options?`                             | `Repeat(blade, 5, {ring: {radius: 0.17, axis: "z"}}, [0, 0, 0], {spin: 1.5})` |
+| Component | Arguments                                                                             | Example                                                                       |
+| --------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Figure    | `title?, children[], options?{tilt, turn, spin, height, background, outline, shadow}` | `Figure("Desk fan", [fan, lHub], {height: 320, tilt: 25})`                    |
+| Box       | `size?, at?, mat?, options?, onClick?`                                                | `Box([1.6, 0.06, 1], [0, 0, 0], "paint:#2F6B3A")`                             |
+| Cyl       | `r?, h?, at?, mat?, options?{axis, rTop, segments, …}, onClick?`                      | `Cyl(0.02, 0.12, [0, 0.09, 0.4], "gold")`                                     |
+| Sphere    | `r?, at?, mat?, options?, onClick?`                                                   | `Sphere(0.07, [0, 0, 0], "chrome")`                                           |
+| Torus     | `r?, tube?, at?, mat?, options?, onClick?` (flat in x–z)                              | `Torus(0.4, 0.02, [0, 0, 0], "steel", {rotate: [90, 0, 0]})`                  |
+| Plane     | `size?(Vec2), at?, mat?, options?, onClick?`                                          | `Plane([2, 2], [0, 0, 0], "ceramic")`                                         |
+| Tube      | `points[], radius?, at?, mat?, options?, onClick?`                                    | `Tube([[0, 0, 0], [0, 0.6, 0], [0.3, 0.9, 0]], 0.02, [0, 0, 0], "chrome")`    |
+| Lathe     | `profile[](Vec2 r,y), at?, mat?, options?{axis, segments, …}, onClick?`               | `Lathe([[0, 0], [0.3, 0], [0.08, 0.09]], [0, 0, 0], "black")`                 |
+| Extrude   | `outline[](Vec2), depth?, at?, mat?, options?, onClick?`                              | `Extrude([[0, 0], [0.2, -0.05], [0.2, 0.05]], 0.01, [0, 0, 0], "plastic")`    |
+| Group     | `children[], at?, options?{spin, spinAxis, explode, …}, onClick?`                     | `Group([pcb, chip], [0, 0, 0], {explode: $explode})`                          |
+| Repeat    | `part, count, layout?{ring \| line}, at?, options?`                                   | `Repeat(blade, 5, {ring: {radius: 0.17, axis: "z"}}, [0, 0, 0], {spin: 1.5})` |
 
 Materials (`mat`) are presets — `alu`, `steel`, `chrome`, `black`, `plastic`, `rubber`, `glass`,
 `gold`, `copper`, `ceramic` — `paint:#hex`, `glow:#hex` for lit-up parts, `wire:#hex` for a
@@ -157,6 +164,58 @@ the model's system prompt. Live demos send `scenePromptLibrary.prompt(promptOpti
 so the model is not taught tables, forms, or sketch diagrams. `threeLibrary.toSpec()` returns
 the full library as data.
 
+## Widgets with rules of their own
+
+A program can hold a whole small app: a list that is typed into, a game with an opponent, a simulation.
+Its state sits in `$variables`, its rules are plain expressions over them, and a tap runs `@Set`. For that,
+both libraries add a few general functions to the ones OpenUI Lang has built in:
+
+| For    | Functions                                                                                 |
+| ------ | ----------------------------------------------------------------------------------------- |
+| Lists  | `@Range @Concat @Replace(list, index, value) @Slice @Includes @Shuffle @Merge`            |
+| Text   | `@Split @Join @Lower`                                                                     |
+| Chance | `@Random(min, max)`                                                                       |
+| Time   | `@Now()`, with `.date .hour .minute .seconds …`, for clocks that stay right after a pause |
+| Sums   | `@Pow @Sqrt @Sin @Cos` (degrees)                                                          |
+
+```
+root = Stack([fig, bar])
+$side = "Heads"
+$turns = 0
+fig = Figure("Coin", [coin])
+coin = Cyl(1, 0.16, [0, 0, 0], $side == "Heads" ? "gold" : "steel", {rotate: [0, $turns * 40, 0]})
+bar = Stack([Button("Toss", Action([@Set($side, @Random(0, 1) == 1 ? "Heads" : "Tails"), @Set($turns, $turns + 1)])), Text($side)], "row")
+```
+
+The page around it can keep such a widget and act on it:
+
+```ts
+const r = createRenderer(el, {
+  library: threeLibrary,
+  initialState: saved, // the values it had last time
+  onStateUpdate: (state) => save(state),
+});
+r.update(program, false);
+await r.run('@Set($side, "Tails")'); // what a Button with this action would do
+r.read("$side"); // "Tails": the value of any expression, with the program's own names
+```
+
+A program also runs without a page, so a server or a test can check one before anybody sees it. This
+entry loads no three.js:
+
+```ts
+import { createProgram } from "openui-threejs/headless";
+
+const p = createProgram({ library, program, initialState });
+await p.tap("Toss"); // presses the Button with this label, or a 3D part by its name
+await p.tick(); // every running Timer goes off once
+p.read("$turns"); // 1
+p.problems; // what is wrong with the program: unknown names, bad arguments, failing sums
+```
+
+A `$variable`'s starting value is worked out by the parser, which knows only the built-in functions. A
+random start therefore goes in a Timer: `Timer(0, @Set($deck, @Shuffle(cards)), $deck == null)`.
+
 ## How it works
 
 ```
@@ -178,7 +237,8 @@ update(text) ─▶ lang-core runtime ─▶ element tree ─▶ reconciler ─�
   a Label, Note or Card, is anchored to 3D with `CSS2DObject`.
 - **One shared WebGL renderer**. Every Figure on the page, from every `createRenderer`, draws into
   one fixed, transparent canvas through its own scissored viewport. A chat with many replies
-  therefore uses a single WebGL context. Figures out of view are skipped. The canvas redraws on
+  therefore uses a single WebGL context, and a page without a Figure never starts one. Figures out of
+  view are skipped. The canvas redraws on
   scroll and resize, and is clipped to the Figure's scrolling ancestor.
 - **On-demand frames**. A frame is drawn only after a change or while something animates (spin,
   flow, enter animations, camera easing), so an idle page costs nothing. Motion respects
@@ -194,6 +254,10 @@ update(text) ─▶ lang-core runtime ─▶ element tree ─▶ reconciler ─�
   shared canvas sits above the page.
 - The 3D can trail a fast scroll by one frame.
 - `Photo` needs a host `resolveImage`; the example's one uses Wikimedia Commons.
+- The language has no recursion and no running total over a list, so a widget can't search moves ahead: a
+  chess engine doesn't fit in it.
+- `@Each` inside `@Each` needs a different name for its variable until a `@openuidev/lang-core` with the
+  fix for shadowed names is on npm.
 
 ## Spec coverage
 

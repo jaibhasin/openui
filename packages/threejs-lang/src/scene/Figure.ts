@@ -21,7 +21,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DRenderer, type CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { z } from "zod/v4";
 import type { ViewportRect } from "../gpu/backend";
-import { acquireSharedRenderer, type SharedRenderer } from "../gpu/sharedRenderer";
+import type { SharedRenderer } from "../gpu/sharedRenderer";
 import { defineComponent, type ThreeComponent } from "../library";
 import { prefersReducedMotion, tween } from "../loop/tween";
 import { createTypewriter, type Typewriter } from "../loop/typewriter";
@@ -65,6 +65,11 @@ export interface FigureHandle {
 export const figureOptionsSchema = z.object({
   /** Degrees the camera looks down from (about x). */
   tilt: z.number().optional(),
+  /**
+   * Degrees the camera stands to the right of the front. 0 looks straight at it, as at a game board.
+   * Default: a little to the right when `tilt` is given, which shows more of an object.
+   */
+  turn: z.number().optional(),
   /** Turntable speed in revolutions per 10 s. */
   spin: z.number().optional(),
   /** Viewport height in CSS px (default 360). */
@@ -117,6 +122,8 @@ interface FigureInstance {
 
 const DEFAULT_HEIGHT = 360;
 const DEFAULT_TILT = 18;
+/** Radians. */
+const DEFAULT_TURN = 0.5;
 const FRAME_MS = 400;
 
 /** The ink colour from the theme (read once per Figure). */
@@ -154,7 +161,7 @@ const figure: ThreeComponent<FigureProps, FigureInstance> = {
     const contactShadow = createContactShadow();
     scene.add(contactShadow.mesh);
 
-    const shared = acquireSharedRenderer();
+    const shared = ctx.sharedRenderer();
     scene.environment = shared.environment();
     scene.environmentIntensity = 0.9;
 
@@ -355,14 +362,18 @@ const figure: ThreeComponent<FigureProps, FigureInstance> = {
     // Orbit only once the reply has finished streaming (the spec disables interactions).
     inst.controls.enabled = !ctx.view.isStreaming;
 
-    if (options.tilt !== prevOptions.tilt && !inst.userMoved) {
+    const viewChanged = options.tilt !== prevOptions.tilt || options.turn !== prevOptions.turn;
+    if (viewChanged && !inst.userMoved) {
       const tilt = THREE.MathUtils.degToRad(clamp(options.tilt ?? DEFAULT_TILT, -89, 89));
+      const turn = Number.isFinite(options.turn)
+        ? THREE.MathUtils.degToRad(options.turn!)
+        : DEFAULT_TURN;
       const target = inst.controls.target;
       const distance = Math.max(inst.handle.camera.position.distanceTo(target), 1e-3);
       inst.handle.camera.position.set(
-        target.x + Math.sin(0.5) * Math.cos(tilt) * distance,
+        target.x + Math.sin(turn) * Math.cos(tilt) * distance,
         target.y + Math.sin(tilt) * distance,
-        target.z + Math.cos(0.5) * Math.cos(tilt) * distance,
+        target.z + Math.cos(turn) * Math.cos(tilt) * distance,
       );
       inst.handle.boundsChanged();
     }
@@ -394,7 +405,6 @@ const figure: ThreeComponent<FigureProps, FigureInstance> = {
     inst.unregister();
     inst.controls.dispose();
     inst.disposeExtras();
-    inst.shared.release();
   },
 
   node: (inst) => inst.el,

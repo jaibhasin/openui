@@ -12,6 +12,7 @@
  */
 import type { RendererView } from "@openuidev/lang-core/runtime";
 import type * as THREE from "three";
+import type { SharedRenderer } from "../gpu/sharedRenderer";
 import type { ChildHost } from "../library";
 import type { FrameLoop } from "../loop/frameLoop";
 import type { FigureHandle } from "../scene/Figure";
@@ -42,6 +43,8 @@ export interface RenderContext {
   materials: MaterialCache;
   geometries: GeometryCache;
   loop: FrameLoop;
+  /** The page's shared WebGL canvas. The first call starts it, so only a Figure should ask. */
+  sharedRenderer(): SharedRenderer;
   parts: PartRegistry;
   /**
    * The ids of the element this context belongs to (set by the reconciler for each instance).
