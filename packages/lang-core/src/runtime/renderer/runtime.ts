@@ -30,6 +30,7 @@ import type {
   RendererTree,
   RendererView,
 } from "./types";
+import { unsetState } from "./unset-state";
 
 /** The response's parse: the result, and the parser failure when it crashed. */
 function parse(
@@ -391,6 +392,10 @@ export function createRendererRuntime(options: RendererOptions): RendererRuntime
         result: frame.result,
         library,
         parseError: frame.parseError,
+        unsetState:
+          options.reportUnsetState && frame.result && !frame.view.isStreaming
+            ? unsetState(frame.result, library, frame.initialState)
+            : [],
         runtimeErrors: frame.evaluated.runtimeErrors,
         queryErrors: frame.querySnapshot.__openui_errors,
         settled: !registeredSinceRender(frame),

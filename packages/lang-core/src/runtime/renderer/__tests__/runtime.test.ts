@@ -972,3 +972,26 @@ describe("OpenUI Cloud bundles", () => {
     msg.unmount();
   });
 });
+
+describe("reportUnsetState", () => {
+  const program = "root = Text($over)\nover = 1";
+  const report = (reportUnsetState?: boolean) => {
+    const onError = vi.fn();
+    const runtime = createRendererRuntime({
+      library: createLibrary({ components: [Text] }),
+      callbacks: () => ({ onError }),
+      reportUnsetState,
+    });
+    runtime.mount();
+    for (const streaming of [true, false]) {
+      runtime.render(program, streaming);
+      runtime.commit();
+    }
+    return onError.mock.calls.flatMap(([errors]) => errors as OpenUIError[]);
+  };
+
+  it("warns once about a name that nothing sets, when asked to", () => {
+    expect(report(true)).toMatchObject([{ code: "unset-state", statementId: "root" }]);
+    expect(report()).toEqual([]);
+  });
+});

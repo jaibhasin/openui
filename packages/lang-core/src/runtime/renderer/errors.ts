@@ -15,6 +15,7 @@ interface ErrorInput {
   result: ParseResult | null;
   library: Pick<Library, "root" | "components" | "toJSONSchema">;
   parseError: OpenUIError | null;
+  unsetState: readonly OpenUIError[];
   runtimeErrors: readonly OpenUIError[];
   /** The query manager's `__openui_errors`. */
   queryErrors: readonly OpenUIError[] | undefined;
@@ -117,7 +118,7 @@ export function createErrorReporter(): ErrorReporter {
         );
       }
 
-      errors.push(...input.runtimeErrors);
+      errors.push(...input.unsetState, ...input.runtimeErrors);
       for (const [owner, error] of renderErrors) {
         if (input.settled || !afterStream.has(owner)) errors.push(error);
       }
