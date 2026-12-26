@@ -44,6 +44,7 @@ import { createGeometryCache } from "./scene/geometryCache";
 import { createMaterialCache } from "./scene/materials";
 import { createPartKeys, type PartKey } from "./scene/partKeys";
 import { injectTheme } from "./theme/injectTheme";
+import { createLock } from "./theme/lock";
 import type { FieldBinding } from "./ui/fields";
 import type { TabsInstance } from "./ui/Tabs";
 import type { TimerInstance } from "./ui/Timer";
@@ -87,6 +88,13 @@ export interface ThreeRenderer extends ProgramControls {
    * Throws when it is invalid or nothing has been drawn yet.
    */
   read(expression: string): unknown;
+  /**
+   * Keep people out while the host works in the program: no pointer, no keyboard. The host's own `use`
+   * and `run` go on working, and so do Timers. Half-typed text stays, and typing goes on where it was
+   * afterwards. Gives the function that opens it again. With several locks, all of them have to be
+   * opened. Another program, or dispose(), opens every lock.
+   */
+  lock(): () => void;
   /** Release GPU resources, listeners and DOM. Later calls do nothing. */
   dispose(): void;
 }
@@ -140,6 +148,7 @@ export function createRenderer(
   const partKeys = createPartKeys(() =>
     base.view.isStreaming ? null : desk.walk().controls.flatMap(toPartKey),
   );
+  const lock = createLock(root, () => render());
   const reconciler: Reconciler = createReconciler(opts.library, base, {
     setRenderError: (owner, failure) => runtime.setRenderError(owner, failure),
   });
@@ -268,6 +277,7 @@ export function createRenderer(
       return desk.timers;
     },
     use: desk.use,
+    lock: lock.close,
     run: (action) =>
       desk.inTurn(async () => {
         const { reader, program } = running();
@@ -283,6 +293,7 @@ export function createRenderer(
     },
     update(nextText, isStreaming) {
       if (disposed) return;
+      if (nextText !== text) lock.openAll();
       text = nextText;
       streaming = isStreaming;
       hasInputs = true;
@@ -293,6 +304,7 @@ export function createRenderer(
       disposed = true;
       unsubscribe();
       runtime.unmount();
+      lock.openAll();
       partKeys.dispose();
       reconciler.dispose();
       stopFrameHook();

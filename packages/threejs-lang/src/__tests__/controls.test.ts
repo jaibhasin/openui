@@ -541,6 +541,78 @@ save = Mutation("save", {text: $t})`;
     });
   });
 
+  describe("lock", () => {
+    const root = (h: Harness) => h.container.querySelector<HTMLElement>(".openui-three-root")!;
+
+    it("keeps people out and lets the host in", async () => {
+      const { h, p } = onPage(TODO);
+      const unlock = h.renderer.lock();
+      expect(root(h).hasAttribute("inert")).toBe(true);
+      button(h, "Delete").click();
+      expect(texts(p)).toHaveLength(3);
+      await p.use(idOf(p, "Delete", "milk"));
+      expect(texts(p)).toEqual(["rent", "mom"]);
+      unlock();
+      button(h, "Delete").click();
+      expect(texts(p)).toEqual(["mom"]);
+    });
+
+    it("opens with the last one, and each opens once", () => {
+      const { h } = onPage(TODO);
+      const [a, b] = [h.renderer.lock(), h.renderer.lock()];
+      a();
+      a();
+      expect(root(h).hasAttribute("inert")).toBe(true);
+      b();
+      expect(root(h).hasAttribute("inert")).toBe(false);
+    });
+
+    it("ends with the program, so a host that forgot it can't leave it shut", () => {
+      const { h } = onPage(TODO);
+      const old = h.renderer.lock();
+      h.update(TODO); // the same one again
+      expect(root(h).hasAttribute("inert")).toBe(true);
+      h.update(FORM);
+      expect(root(h).hasAttribute("inert")).toBe(false);
+      const unlock = h.renderer.lock();
+      old(); // from before: opens nothing
+      expect(root(h).hasAttribute("inert")).toBe(true);
+      h.renderer.dispose();
+      unlock();
+    });
+
+    it("gives half-typed text its cursor back, without a message about it", async () => {
+      const { h, p } = onPage(FORM.replace("email: true", "minLength: 5"));
+      const input = h.container.querySelector<HTMLInputElement>(".oui3-input")!;
+      input.focus();
+      input.value = "jai";
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      input.setSelectionRange(1, 1);
+      const unlock = h.renderer.lock();
+      expect(document.activeElement).not.toBe(input);
+      await p.use("Seats", 5);
+      unlock();
+      expect(document.activeElement).toBe(input);
+      expect([input.value, input.selectionStart]).toEqual(["jai", 1]);
+      expect(h.container.querySelector<HTMLElement>(".oui3-field-error")!.hidden).toBe(true);
+    });
+
+    it("lets Timers go on, and stops a drag at its last value", async () => {
+      vi.useFakeTimers();
+      const { h, p } = onPage(`root = Stack([Slider("v", 0, 10, 1, $v), Timer(1, @Set($n, $n + 1))])
+$v = 3
+$n = 0`);
+      const slider = h.container.querySelector<HTMLInputElement>(".oui3-slider")!;
+      const unlock = h.renderer.lock();
+      slider.value = "8";
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(p.read("[$v, $n]")).toEqual([3, 2]);
+      unlock();
+      expect(slider.value).toBe("3");
+    });
+  });
+
   describe("3D parts for the keyboard", () => {
     const keys = (h: Harness) => [
       ...h.container.querySelectorAll<HTMLButtonElement>(".oui3-part-key"),
