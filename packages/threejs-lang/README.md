@@ -36,8 +36,8 @@ npm install openui-threejs three zod
 ```
 
 It's on npm as [`openui-threejs`](https://www.npmjs.com/package/openui-threejs). `three` (0.170 or
-newer) and `zod` are peer dependencies. OpenUI's parser,
-[`@openuidev/lang-core`](https://www.npmjs.com/package/@openuidev/lang-core), comes with it.
+newer) and `zod` are peer dependencies. OpenUI's parser and runtime,
+[`@openuidev/lang-core`](https://www.npmjs.com/package/@openuidev/lang-core), are built in.
 
 Inside this monorepo, the same package is `@openuidev/threejs-lang`: depend on it with
 `"@openuidev/threejs-lang": "workspace:*"` and build it with
@@ -256,8 +256,6 @@ update(text) ─▶ lang-core runtime ─▶ element tree ─▶ reconciler ─�
 - `Photo` needs a host `resolveImage`; the example's one uses Wikimedia Commons.
 - The language has no recursion and no running total over a list, so a widget can't search moves ahead: a
   chess engine doesn't fit in it.
-- `@Each` inside `@Each` needs a different name for its variable until a `@openuidev/lang-core` with the
-  fix for shadowed names is on npm.
 
 ## Spec coverage
 
@@ -291,3 +289,11 @@ pnpm --filter @openuidev/threejs-lang run ci   # lint, format, tests, typecheck
 ```
 
 Use `run ci`: a bare `pnpm --filter … ci` runs pnpm's own `ci` command instead of the script.
+
+To pack `openui-threejs` for npm, give the version an entry in [CHANGELOG.md](CHANGELOG.md), run the
+script, and publish the file it prints:
+
+```sh
+pnpm --filter @openuidev/threejs-lang run pack:npm 0.2.0
+npm publish packages/threejs-lang/npm/openui-threejs-0.2.0.tgz
+```
