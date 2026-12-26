@@ -40,6 +40,22 @@ export type { ThreeRenderer, ThreeRendererOptions } from "./createRenderer";
 export { createNoopBackend, createWebGLBackend } from "./gpu/backend";
 export type { GpuBackend, ViewportRect } from "./gpu/backend";
 
+// ─── Controls ───
+
+export { ControlError } from "./controls/use";
+export type {
+  ActionOrigin,
+  Control,
+  ControlErrorCode,
+  ControlKind,
+  ControlStep,
+  ControlValue,
+  ProgramActionEvent,
+  ProgramControls,
+  RunningTimer,
+  UseResult,
+} from "./controls/use";
+
 // ─── Libraries ───
 // The content components (Stack, Card, Form, Tabs, Figure, Group, Repeat, Paper) are exported
 // from here, with their exact child unions, rather than the loose versions in their modules.

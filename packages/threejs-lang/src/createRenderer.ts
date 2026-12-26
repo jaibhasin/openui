@@ -18,13 +18,19 @@
  * viewports with the page-wide shared WebGL canvas (gpu/sharedRenderer.ts). WebGL starts with the
  * first Figure: a program of only text and controls never pays for it.
  */
-import type { ActionEvent, OpenUIError, ParseResult } from "@openuidev/lang-core";
+import type { ElementNode, OpenUIError, ParseResult } from "@openuidev/lang-core";
 import {
   createRendererRuntime,
   type RendererRuntime,
   type RendererView,
   type ToolProviderInput,
 } from "@openuidev/lang-core/runtime";
+import {
+  ControlError,
+  createControlDesk,
+  type ProgramActionEvent,
+  type ProgramControls,
+} from "./controls/use";
 import type { GpuBackend } from "./gpu/backend";
 import { acquireSharedRenderer, type SharedRenderer } from "./gpu/sharedRenderer";
 import type { ChildHost, Library } from "./library";
@@ -35,13 +41,17 @@ import { createReconciler, type Reconciler } from "./reconciler/reconcile";
 import { createGeometryCache } from "./scene/geometryCache";
 import { createMaterialCache } from "./scene/materials";
 import { injectTheme } from "./theme/injectTheme";
+import type { FieldBinding } from "./ui/fields";
+import type { TabsInstance } from "./ui/Tabs";
+import type { TimerInstance } from "./ui/Timer";
 
 export interface ThreeRendererOptions {
   /** A library built with this package's createLibrary (e.g. threeLibrary). Fixed for life. */
   library: Library;
   toolProvider?: ToolProviderInput;
   initialState?: Record<string, unknown>;
-  onAction?: (event: ActionEvent) => void;
+  /** `event.origin` says who did it: a person on the page, the host, or a Timer. */
+  onAction?: (event: ProgramActionEvent) => void;
   onStateUpdate?: (state: Record<string, unknown>) => void;
   onError?: (errors: OpenUIError[]) => void;
   onParseResult?: (result: ParseResult | null) => void;
@@ -58,7 +68,8 @@ export interface ThreeRendererOptions {
   fontUrl?: string | null;
 }
 
-export interface ThreeRenderer {
+/** See ProgramControls for `controls`, `timers` and `use`. */
+export interface ThreeRenderer extends ProgramControls {
   /** Call on every chunk, and once more with isStreaming=false when the reply ends. */
   update(text: string | null, isStreaming: boolean): void;
   /**
@@ -88,8 +99,7 @@ export function createRenderer(
     initialState: () => opts.initialState,
     toolProvider: () => opts.toolProvider,
     callbacks: () => ({
-      onAction: opts.onAction,
-      onStateUpdate: opts.onStateUpdate,
+      ...desk.handlers,
       onError: opts.onError,
       onParseResult: opts.onParseResult,
     }),
@@ -120,6 +130,7 @@ export function createRenderer(
     loop,
     sharedRenderer: () => (shared ??= acquireSharedRenderer(opts.gpu)),
     parts: createPartRegistry(),
+    acting: (origin, act) => desk.acting(origin, act),
     resolveImage: opts.resolveImage,
     enterAnimation: opts.enterAnimation,
   };
@@ -133,6 +144,8 @@ export function createRenderer(
   let mounted = false;
   let disposed = false;
   let scheduled = false;
+  /** The tree on the page, or null when it has to be drawn again in any case. */
+  let drawn: ElementNode | null = null;
 
   function render() {
     if (disposed || !hasInputs) return;
@@ -156,8 +169,45 @@ export function createRenderer(
     base.view = view;
     root.classList.toggle("oui3-streaming", view.isStreaming);
     reconciler.render(tree, host);
+    drawn = tree;
     loop.invalidate();
   }
+
+  // ─── Controls ───
+
+  const desk = createControlDesk({
+    settle() {
+      if (disposed || !mounted || text === null) {
+        throw new ControlError("unavailable", "No program is running");
+      }
+      if (streaming || base.view.isStreaming) {
+        throw new ControlError("unavailable", "The reply is still streaming");
+      }
+      if (runtime.render(text, false).tree.root !== drawn) render();
+    },
+    now() {
+      const { view, tree } = runtime.render(text, streaming);
+      return { view, root: tree.root };
+    },
+    parsed: () => runtime.getParseResult(),
+    openTab: (el) => (reconciler.find(el)?.instance as TabsInstance | undefined)?.local,
+    setTab(el, _path, value) {
+      const tabs = reconciler.find(el)?.instance as TabsInstance | undefined;
+      if (tabs) tabs.local = value;
+      drawn = null;
+    },
+    isWaiting({ el }) {
+      return !!(reconciler.find(el)?.instance as TimerInstance | undefined)?.timeout;
+    },
+    passed(fields) {
+      for (const { el } of fields) {
+        const field = reconciler.find(el)?.instance as { field?: FieldBinding } | undefined;
+        field?.field?.clearError();
+      }
+    },
+    onAction: () => opts.onAction,
+    onStateUpdate: () => opts.onStateUpdate,
+  });
 
   // Store and query notifications: render again with the last inputs, once per microtask.
   const unsubscribe = runtime.subscribe(() => {
@@ -177,14 +227,22 @@ export function createRenderer(
   }
 
   return {
-    async run(action) {
-      const { reader, program } = running();
-      if (streaming) throw new Error("The reply is still streaming");
-      const plan = reader.plan(action, program, base.view);
-      await base.view.triggerAction("", undefined, plan);
-      // Notifications draw on the next microtask. Whoever awaits this sees the result on the page.
-      render();
+    get controls() {
+      return desk.controls;
     },
+    get timers() {
+      return desk.timers;
+    },
+    use: desk.use,
+    run: (action) =>
+      desk.inTurn(async () => {
+        const { reader, program } = running();
+        if (streaming) throw new Error("The reply is still streaming");
+        const plan = reader.plan(action, program, base.view);
+        await desk.acting("host", () => base.view.triggerAction("", undefined, plan));
+        // Notifications draw on the next microtask. Whoever awaits this sees the result on the page.
+        render();
+      }),
     read(expression) {
       const { reader, program } = running();
       return reader.read(expression, program, base.view);

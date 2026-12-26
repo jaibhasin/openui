@@ -12,6 +12,7 @@
  */
 import type { RendererView } from "@openuidev/lang-core/runtime";
 import type * as THREE from "three";
+import type { ActionOrigin } from "../controls/use";
 import type { SharedRenderer } from "../gpu/sharedRenderer";
 import type { ChildHost } from "../library";
 import type { FrameLoop } from "../loop/frameLoop";
@@ -46,6 +47,11 @@ export interface RenderContext {
   /** The page's shared WebGL canvas. The first call starts it, so only a Figure should ask. */
   sharedRenderer(): SharedRenderer;
   parts: PartRegistry;
+  /**
+   * Do something as somebody other than the person on the page. `onAction` then says so. The Timer
+   * uses it; a component of yours that acts by itself can too.
+   */
+  acting<T>(origin: ActionOrigin, act: () => T): T;
   /**
    * The ids of the element this context belongs to (set by the reconciler for each instance).
    * A sketch Node registers its box under them so Arrows can find it; `partial` is true while the

@@ -39,6 +39,25 @@ describe("reconcile", () => {
     expect(spies.update.mock.calls.length).toBe(updates);
   });
 
+  it("finds what is on the page for an element of the last tree, also after an equal one", () => {
+    const r = createReconciler(testLibrary, baseContext());
+    r.render(list([box("a", "a")]), host());
+    const second = box("a", "a");
+    r.render(list([second]), host());
+    expect((r.find(second)!.instance as HTMLElement).textContent).toBe("a");
+    expect(r.find(box("a", "a"))).toBeUndefined();
+  });
+
+  it("tries a failed update again under an equal parent", () => {
+    const r = createReconciler(testLibrary, baseContext());
+    r.render(list([box("a", "a")]), host());
+    r.render(list([box("boom", "a")]), host());
+    const tried = () => count(spies.update, "Box2");
+    const before = tried();
+    r.render(list([box("boom", "a")]), host());
+    expect(tried()).toBe(before + 1);
+  });
+
   it("partial node updates in place", () => {
     const r = createReconciler(testLibrary, baseContext());
     r.render(list([{ ...box("Mon", "a"), partial: true }]), host());
