@@ -2,6 +2,36 @@
 
 What changed for people who install the package. Versions before 1.0 can change behaviour in a minor version.
 
+## 0.3.0
+
+An app can see and use a running program the way a person does, under the program's own rules. See "Using a
+program from outside" in the README. It works the same with `createRenderer` and `createProgram`.
+
+### New
+
+- **`controls`** lists everything that can be used now, with its value, its limits or choices, and the words
+  next to it. An id stays with its item when a list changes.
+- **`use(control, value?)`** and **`use([…steps])`** press a control or fill it in as a person would, Form
+  checks included. All steps count or none, and a refusal says why.
+- **`timers`** tells which Timers are running, and whether one is about to do something.
+- **`renderer.lock()`** keeps people out while the app works.
+- **`event.origin`** in `onAction`: `"person"`, `"host"` or `"timer"`.
+- **Keyboard and screen readers** reach 3D parts that can be pressed.
+
+### Changed
+
+- `run` and `use` wait for each other. `run` still starts at once when nothing is waiting.
+- `createProgram`: `tap` and `targets` keep to the open tab and to what a Form allows, a Timer in a closed
+  tab stands still, and a field's starting text is part of `state`, all as on the page. `tap` presses the
+  first of several copies, as before; `use` refuses to guess.
+- A component that builds its own `RenderContext`, in a test for example, needs the new `acting`.
+
+### Fixed
+
+- In `Action([@Set($n, $n + 1), $n == 1 ? a : b])` the choice reads the new `$n`. It used to read the old
+  one, while a second `@Set` in the same list already read the new one. **A program that made up for this,
+  by asking for `$n + 1 == 1`, now has to ask for `$n == 1`.**
+
 ## 0.2.0
 
 A program can now hold a small app: a to-do list, a game with an opponent, a quiz, a simulation. See "Widgets
