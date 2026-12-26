@@ -31,7 +31,7 @@ type TimerProps = z.infer<typeof timerProps>;
 /** As often as a screen redraws. Anything faster can't be seen and only costs battery. */
 const SHORTEST_MS = 1000 / 60;
 
-interface TimerInstance {
+export interface TimerInstance {
   el: HTMLElement;
   props: TimerProps;
   /** The pending tick, or null while it stands still. */
@@ -65,7 +65,9 @@ function schedule(inst: TimerInstance, ctx: RenderContext, ms: number): void {
         schedule(inst, ctx, ms);
       }
       if (ms > 0 && inst.el.ownerDocument.hidden) return;
-      void ctx.view.triggerAction("", ctx.formName, inst.props.action as never);
+      ctx.acting("timer", () => {
+        void ctx.view.triggerAction("", ctx.formName, inst.props.action as never);
+      });
     },
     Math.max(0, inst.due - performance.now()),
   );

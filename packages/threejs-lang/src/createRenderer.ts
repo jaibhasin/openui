@@ -18,30 +18,44 @@
  * viewports with the page-wide shared WebGL canvas (gpu/sharedRenderer.ts). WebGL starts with the
  * first Figure: a program of only text and controls never pays for it.
  */
-import type { ActionEvent, OpenUIError, ParseResult } from "@openuidev/lang-core";
+import type { ElementNode, OpenUIError, ParseResult } from "@openuidev/lang-core";
 import {
   createRendererRuntime,
   type RendererRuntime,
   type RendererView,
   type ToolProviderInput,
 } from "@openuidev/lang-core/runtime";
+import * as THREE from "three";
+import {
+  ControlError,
+  createControlDesk,
+  type ProgramActionEvent,
+  type ProgramControls,
+} from "./controls/use";
+import type { Found } from "./controls/walk";
 import type { GpuBackend } from "./gpu/backend";
 import { acquireSharedRenderer, type SharedRenderer } from "./gpu/sharedRenderer";
 import type { ChildHost, Library } from "./library";
 import { createFrameLoop } from "./loop/frameLoop";
-import { createProgramReader, type ProgramReader } from "./program";
+import { createProgramReader, type ProgramReader, type Running } from "./program";
 import { createPartRegistry, type RenderContext } from "./reconciler/context";
 import { createReconciler, type Reconciler } from "./reconciler/reconcile";
 import { createGeometryCache } from "./scene/geometryCache";
 import { createMaterialCache } from "./scene/materials";
+import { createPartKeys, type PartKey } from "./scene/partKeys";
 import { injectTheme } from "./theme/injectTheme";
+import { createLock } from "./theme/lock";
+import type { FieldBinding } from "./ui/fields";
+import type { TabsInstance } from "./ui/Tabs";
+import type { TimerInstance } from "./ui/Timer";
 
 export interface ThreeRendererOptions {
   /** A library built with this package's createLibrary (e.g. threeLibrary). Fixed for life. */
   library: Library;
   toolProvider?: ToolProviderInput;
   initialState?: Record<string, unknown>;
-  onAction?: (event: ActionEvent) => void;
+  /** `event.origin` says who did it: a person on the page, the host, or a Timer. */
+  onAction?: (event: ProgramActionEvent) => void;
   onStateUpdate?: (state: Record<string, unknown>) => void;
   onError?: (errors: OpenUIError[]) => void;
   onParseResult?: (result: ParseResult | null) => void;
@@ -58,7 +72,8 @@ export interface ThreeRendererOptions {
   fontUrl?: string | null;
 }
 
-export interface ThreeRenderer {
+/** See ProgramControls for `controls`, `timers` and `use`. */
+export interface ThreeRenderer extends ProgramControls {
   /** Call on every chunk, and once more with isStreaming=false when the reply ends. */
   update(text: string | null, isStreaming: boolean): void;
   /**
@@ -73,6 +88,13 @@ export interface ThreeRenderer {
    * Throws when it is invalid or nothing has been drawn yet.
    */
   read(expression: string): unknown;
+  /**
+   * Keep people out while the host works in the program: no pointer, no keyboard. The host's own `use`
+   * and `run` go on working, and so do Timers. Half-typed text stays, and typing goes on where it was
+   * afterwards. Gives the function that opens it again. With several locks, all of them have to be
+   * opened. Another program, or dispose(), opens every lock.
+   */
+  lock(): () => void;
   /** Release GPU resources, listeners and DOM. Later calls do nothing. */
   dispose(): void;
 }
@@ -85,11 +107,11 @@ export function createRenderer(
   const opts = options;
   const runtime: RendererRuntime = createRendererRuntime({
     library: opts.library,
+    reportUnsetState: true,
     initialState: () => opts.initialState,
     toolProvider: () => opts.toolProvider,
     callbacks: () => ({
-      onAction: opts.onAction,
-      onStateUpdate: opts.onStateUpdate,
+      ...desk.handlers,
       onError: opts.onError,
       onParseResult: opts.onParseResult,
     }),
@@ -120,9 +142,14 @@ export function createRenderer(
     loop,
     sharedRenderer: () => (shared ??= acquireSharedRenderer(opts.gpu)),
     parts: createPartRegistry(),
+    acting: (origin, act) => desk.acting(origin, act),
     resolveImage: opts.resolveImage,
     enterAnimation: opts.enterAnimation,
   };
+  const partKeys = createPartKeys(() =>
+    base.view.isStreaming ? null : desk.walk().controls.flatMap(toPartKey),
+  );
+  const lock = createLock(root, () => render());
   const reconciler: Reconciler = createReconciler(opts.library, base, {
     setRenderError: (owner, failure) => runtime.setRenderError(owner, failure),
   });
@@ -133,6 +160,8 @@ export function createRenderer(
   let mounted = false;
   let disposed = false;
   let scheduled = false;
+  /** The tree on the page, or null when it has to be drawn again in any case. */
+  let drawn: ElementNode | null = null;
 
   function render() {
     if (disposed || !hasInputs) return;
@@ -156,7 +185,72 @@ export function createRenderer(
     base.view = view;
     root.classList.toggle("oui3-streaming", view.isStreaming);
     reconciler.render(tree, host);
+    drawn = tree;
     loop.invalidate();
+    // A program without 3D never has parts to press. While it streams, nothing can be pressed yet.
+    if (shared && !view.isStreaming) partKeys.changed();
+  }
+
+  // ─── Controls: for the host, and for the keyboard ───
+
+  const desk = createControlDesk({
+    settle() {
+      if (disposed || !mounted || text === null) {
+        throw new ControlError("unavailable", "No program is running");
+      }
+      if (streaming || base.view.isStreaming) {
+        throw new ControlError("unavailable", "The reply is still streaming");
+      }
+      if (runtime.render(text, false).tree.root !== drawn) render();
+    },
+    now() {
+      const { view, tree } = runtime.render(text, streaming);
+      return { view, root: tree.root };
+    },
+    parsed: () => runtime.getParseResult(),
+    openTab: (el) => (reconciler.find(el)?.instance as TabsInstance | undefined)?.local,
+    setTab(el, _path, value) {
+      const tabs = reconciler.find(el)?.instance as TabsInstance | undefined;
+      if (tabs) tabs.local = value;
+      drawn = null;
+    },
+    isWaiting({ el }) {
+      return !!(reconciler.find(el)?.instance as TimerInstance | undefined)?.timeout;
+    },
+    passed(fields) {
+      for (const { el } of fields) {
+        const field = reconciler.find(el)?.instance as { field?: FieldBinding } | undefined;
+        field?.field?.clearError();
+      }
+    },
+    onAction: () => opts.onAction,
+    onStateUpdate: () => opts.onStateUpdate,
+  });
+
+  /** What the keyboard needs to know of a 3D part. Nothing for other controls, or for a hidden one. */
+  function toPartKey(part: Found): PartKey[] {
+    // The part that a Repeat copies is never shown itself.
+    const shown = part.kind === "part" ? reconciler.find(part.repeat ?? part.el) : undefined;
+    if (!shown?.ctx.figure || part.blocked?.code === "hidden") return [];
+    const object = shown.comp.node?.(shown.instance) ?? shown.instance;
+    if (!(object instanceof THREE.Object3D)) return [];
+    const words = (part.el.props.options as { name?: unknown } | undefined)?.name;
+    return [
+      {
+        key: part.path,
+        figure: shown.ctx.figure,
+        object,
+        name: part.name,
+        near: part.near(),
+        disabled: part.blocked !== undefined,
+        press() {
+          // What it does may have changed since.
+          const now = desk.walk().controls.find((it) => it.path === part.path);
+          if (!now || now.blocked || base.view.isStreaming) return;
+          void base.view.triggerAction(String(words ?? ""), now.form, now.action as never);
+        },
+      },
+    ];
   }
 
   // Store and query notifications: render again with the last inputs, once per microtask.
@@ -171,26 +265,37 @@ export function createRenderer(
 
   let reader: ProgramReader | null = null;
   /** The program and how to read it, for run() and read(). */
-  function running(): { reader: ProgramReader; program: string } {
+  function running(): { reader: ProgramReader; now: Running } {
     if (disposed || !mounted || text === null) throw new Error("No program is running");
-    return { reader: (reader ??= createProgramReader(opts.library)), program: text };
+    reader ??= createProgramReader(opts.library);
+    return { reader, now: { program: text, parsed: runtime.getParseResult(), view: base.view } };
   }
 
   return {
-    async run(action) {
-      const { reader, program } = running();
-      if (streaming) throw new Error("The reply is still streaming");
-      const plan = reader.plan(action, program, base.view);
-      await base.view.triggerAction("", undefined, plan);
-      // Notifications draw on the next microtask. Whoever awaits this sees the result on the page.
-      render();
+    get controls() {
+      return desk.controls;
     },
+    get timers() {
+      return desk.timers;
+    },
+    use: desk.use,
+    lock: lock.close,
+    run: (action) =>
+      desk.inTurn(async () => {
+        const { reader, now } = running();
+        if (streaming) throw new Error("The reply is still streaming");
+        const plan = reader.plan(action, now);
+        await desk.acting("host", () => base.view.triggerAction("", undefined, plan));
+        // Notifications draw on the next microtask. Whoever awaits this sees the result on the page.
+        render();
+      }),
     read(expression) {
-      const { reader, program } = running();
-      return reader.read(expression, program, base.view);
+      const { reader, now } = running();
+      return reader.read(expression, now);
     },
     update(nextText, isStreaming) {
       if (disposed) return;
+      if (nextText !== text) lock.openAll();
       text = nextText;
       streaming = isStreaming;
       hasInputs = true;
@@ -201,6 +306,8 @@ export function createRenderer(
       disposed = true;
       unsubscribe();
       runtime.unmount();
+      lock.openAll();
+      partKeys.dispose();
       reconciler.dispose();
       stopFrameHook();
       base.materials.disposeAll();

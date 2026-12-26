@@ -10,8 +10,8 @@
  *   p.read("$n");   // 2
  *
  * It drives the same lang-core runtime as createRenderer, so a program behaves the same in both.
- * What a person would do on the page is done by name: `tap("Add")` presses that Button, `tick()`
- * lets every running Timer go off once. Nothing happens by itself: time stands still between calls.
+ * What a person would do on the page is done with `use("Add")`, as on the page (controls/use.ts), and
+ * `tick()` lets every running Timer go off once. Nothing happens by itself: time stands still between calls.
  *
  * It needs a library only for its names, props and functions. `outlineOf(library)` is just that, as
  * plain JSON, and `libraryFromOutline` reads it back. So a program can run where three.js isn't
@@ -22,9 +22,6 @@ import {
   defineComponent as defineCoreComponent,
   isElementNode,
   isReactiveSchema,
-  resolveStateField,
-  type ActionEvent,
-  type ActionPlan,
   type Library as CoreLibrary,
   type DefinedFunction,
   type ElementNode,
@@ -33,8 +30,29 @@ import {
 } from "@openuidev/lang-core";
 import { createRendererRuntime, reactive } from "@openuidev/lang-core/runtime";
 import { z } from "zod/v4";
+import { isPlan } from "./controls/rules";
+import {
+  ControlError,
+  createControlDesk,
+  type ProgramActionEvent,
+  type ProgramControls,
+} from "./controls/use";
+import { isBound, type Found } from "./controls/walk";
 import { createProgramReader } from "./program";
 
+export { ControlError } from "./controls/use";
+export type {
+  ActionOrigin,
+  Control,
+  ControlErrorCode,
+  ControlKind,
+  ControlStep,
+  ControlValue,
+  ProgramActionEvent,
+  ProgramControls,
+  RunningTimer,
+  UseResult,
+} from "./controls/use";
 export { standardFunctions } from "./functions/standard";
 
 /** Any library: the full one with its drawing code, or one from an outline. */
@@ -46,10 +64,11 @@ export interface ProgramOptions {
   /** Values to start with, as `state` gave them. They win over the program's own. */
   initialState?: Record<string, unknown>;
   /** `@ToAssistant`, `@OpenUrl` and a library's own actions. */
-  onAction?: (event: ActionEvent) => void;
+  onAction?: (event: ProgramActionEvent) => void;
 }
 
-export interface Program {
+/** See ProgramControls for `controls`, `timers` and `use`. */
+export interface Program extends ProgramControls {
   /** Everything that has gone wrong so far, each once. Empty is good. */
   readonly problems: readonly OpenUIError[];
   /** The `$variables` and form values as they are now. */
@@ -66,7 +85,8 @@ export interface Program {
   run(action: string): Promise<void>;
   /**
    * Press the first Button or Toggle with this label, or the first 3D part with this name (its
-   * `name` option, or else its statement's). False when there is none, or it has nothing to do.
+   * `name` option, or else its statement's). False when there is none, or it can't be pressed now. `use`
+   * does more: it says why, and doesn't guess when two have the same name.
    */
   tap(name: string): Promise<boolean>;
   /** Let every running Timer go off once. Gives how many did. With `once`, only those of 0 seconds. */
@@ -86,11 +106,34 @@ export function createProgram({
   };
   const runtime = createRendererRuntime({
     library,
+    reportUnsetState: true,
     initialState: () => initialState,
-    callbacks: () => ({ onAction, onError: note }),
+    callbacks: () => ({ onAction: desk.handlers.onAction, onError: note }),
   });
   const reader = createProgramReader(library);
+  /** The Timers of 0 seconds that have gone off, until they have stood still in between. */
   const firstRuns = new Set<string>();
+  /** The open tab of each Tabs without a `$variable`. */
+  const openTabs = new Map<string, string>();
+  let disposed = false;
+
+  const desk = createControlDesk({
+    settle() {
+      if (disposed) throw new ControlError("unavailable", "No program is running");
+      refresh();
+    },
+    now: () => {
+      const { view, tree } = runtime.render(program, false);
+      return { view, root: tree.root };
+    },
+    parsed: () => runtime.getParseResult(),
+    openTab: ({ props }, path) =>
+      openTabs.get(path) ?? (typeof props.value === "string" ? props.value : undefined),
+    setTab: (_el, path, value) => void openTabs.set(path, value),
+    isWaiting: ({ el, path }) => el.props.seconds !== 0 || !firstRuns.has(path),
+    passed: () => {},
+    onAction: () => onAction,
+  });
 
   let out = runtime.render(program, false);
   runtime.mount();
@@ -98,7 +141,24 @@ export function createProgram({
     out = runtime.render(program, false);
     runtime.commit();
     out = runtime.render(program, false);
+    applyDefaults();
   };
+  /** A field that starts with a text holds that text, touched or not. On the page the field sees to it. */
+  function applyDefaults() {
+    const { view } = out;
+    for (const { kind, el, form, action, blocked } of desk.walk().controls) {
+      const { name, value } = el.props as { name?: unknown; value?: unknown };
+      if (!FIELDS.has(kind) || blocked || action !== undefined || !name || isBound(value)) continue;
+      view.applyDefault({
+        formName: form,
+        componentType: kind,
+        name: String(name),
+        existingValue: view.getFieldValue(form, String(name)),
+        defaultValue: value ?? undefined,
+      });
+    }
+    out = runtime.render(program, false);
+  }
   refresh();
   const { meta } = runtime.getParseResult() ?? {};
   for (const name of meta?.unresolved ?? []) {
@@ -112,6 +172,8 @@ export function createProgram({
     ]);
   }
 
+  const running = () => ({ program, parsed: runtime.getParseResult(), view: out.view });
+
   /** Every element on the page now, in reading order. */
   function* elements(value: unknown = out.tree.root): Generator<ElementNode> {
     if (Array.isArray(value)) {
@@ -124,32 +186,12 @@ export function createProgram({
     }
   }
 
-  interface Target {
-    name: string;
-    press(): Promise<void>;
-  }
-  function* targets(): Generator<Target> {
-    for (const el of elements()) {
-      const { label, options, name, value } = el.props as Record<string, any>;
-      const act = el.props.onClick ?? el.props.onSwitch ?? el.props.action;
-      const words = String(label ?? options?.name ?? el.statementId ?? "");
-      if (el.typeName === "Timer" || !words) continue;
-      if (isPlan(act) && act.steps.length > 0) {
-        yield { name: words, press: () => out.view.triggerAction(words, undefined, act) };
-      } else if (el.typeName === "Toggle" && !isPlan(act)) {
-        const { view } = out;
-        const field = resolveStateField(
-          name,
-          value,
-          view.store,
-          view.evaluationContext,
-          (key) => view.getFieldValue(undefined, key),
-          (key, next) => view.setFieldValue(undefined, "Toggle", key, next),
-        );
-        yield { name: words, press: async () => field.setValue(field.value !== true) };
-      }
-    }
-  }
+  /** What `tap` finds: Buttons, Toggles and parts with a name of their own. */
+  const tappable = ({ kind, isNamed, blocked, el, action }: Found) =>
+    isNamed &&
+    !blocked &&
+    (kind === "button" || kind === "toggle" || kind === "part") &&
+    (action === undefined || action !== el.props.share);
 
   return {
     get problems() {
@@ -164,44 +206,65 @@ export function createProgram({
       return [...elements()];
     },
     get targets() {
-      return [...new Set([...targets()].map(({ name }) => name))];
+      const found = desk.walk().controls.filter(tappable);
+      return [...new Set(found.map(({ name }) => name))];
     },
-    read: (expression) => reader.read(expression, program, out.view),
-    async run(action) {
-      await out.view.triggerAction("", undefined, reader.plan(action, program, out.view));
-      refresh();
+    get controls() {
+      return desk.controls;
     },
-    async tap(name) {
-      const target = [...targets()].find((t) => t.name === name);
-      await target?.press();
-      refresh();
-      return target !== undefined;
+    get timers() {
+      return desk.timers;
     },
-    async tick(once) {
-      let count = 0;
-      for (const el of elements()) {
-        const { seconds, action, running } = el.props as Record<string, unknown>;
-        if (el.typeName !== "Timer" || !isPlan(action)) continue;
-        const key = el.statementId ?? "";
-        // As on the page: 0 seconds is once, until it has stood still in between.
-        if (running !== undefined && !running) {
-          firstRuns.delete(key);
-          continue;
+    use: desk.use,
+    read: (expression) => reader.read(expression, running()),
+    run: (action) =>
+      desk.inTurn(async () => {
+        const plan = reader.plan(action, running());
+        await desk.acting("host", () => out.view.triggerAction("", undefined, plan));
+        refresh();
+      }),
+    tap: (name) =>
+      desk.inTurn(async () => {
+        const target = desk.walk().controls.find((it) => tappable(it) && it.name === name);
+        if (!target) return false;
+        try {
+          await desk.useFound(target);
+          return true;
+        } catch (error) {
+          if (error instanceof ControlError) return false;
+          throw error;
         }
-        if (seconds === 0 ? firstRuns.has(key) : once) continue;
-        if (seconds === 0) firstRuns.add(key);
-        count++;
-        await out.view.triggerAction("", undefined, action);
-      }
-      if (count > 0) refresh();
-      return count;
+      }),
+    tick: (once) =>
+      desk.inTurn(async () => {
+        let count = 0;
+        const { timers } = desk.walk();
+        const here = new Set(timers.map(({ path }) => path));
+        for (const path of firstRuns) if (!here.has(path)) firstRuns.delete(path);
+        for (const { el, path } of timers) {
+          const { seconds, action, running } = el.props as Record<string, unknown>;
+          if (!isPlan(action)) continue;
+          // As on the page: 0 seconds is once, until it has stood still in between.
+          if (running !== undefined && !running) {
+            firstRuns.delete(path);
+            continue;
+          }
+          if (seconds === 0 ? firstRuns.has(path) : once) continue;
+          if (seconds === 0) firstRuns.add(path);
+          count++;
+          await desk.acting("timer", () => out.view.triggerAction("", undefined, action));
+        }
+        if (count > 0) refresh();
+        return count;
+      }),
+    dispose() {
+      disposed = true;
+      runtime.unmount();
     },
-    dispose: () => runtime.unmount(),
   };
 }
 
-const isPlan = (value: unknown): value is ActionPlan =>
-  typeof value === "object" && value !== null && Array.isArray((value as ActionPlan).steps);
+const FIELDS = new Set(["input", "select", "slider", "toggle"]);
 
 // ─── A library without its drawing code ───
 

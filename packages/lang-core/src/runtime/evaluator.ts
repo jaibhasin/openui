@@ -433,13 +433,68 @@ export function ownSteps(plan: ActionPlan): ActionPlan {
   return plan.steps.every(own) ? plan : { ...plan, steps: plan.steps.filter(own) };
 }
 
+/**
+ * A part of an `Action([...])`: steps that are known, or a choice among steps that has to wait.
+ *
+ * `Action([@Set($n, $n + 1), $n == 1 ? a : b])` is built when the page is drawn, but `$n == 1` asks about
+ * the state after the @Set. So a plan's `steps` hold what the choice gives as things stand, for a
+ * component that wants to know what a click may do, and `choose` makes it again when its turn comes.
+ */
+type PlanPart = { steps: ActionStep[] } | { choice: ASTNode; choose: () => ActionPlan };
+
+const planParts = new WeakMap<ActionPlan, PlanPart[]>();
+
+const partsOf = (plan: ActionPlan): PlanPart[] => planParts.get(plan) ?? [{ steps: plan.steps }];
+
+/** The steps to run for a plan. Take them one at a time: a choice is made when it is reached. */
+export function* stepsInOrder(plan: ActionPlan): Generator<ActionStep> {
+  for (const part of partsOf(plan)) {
+    if ("choice" in part) yield* stepsInOrder(part.choose());
+    else yield* part.steps;
+  }
+}
+
+/** The choices that a plan still has to make, for telling two plans with the same `steps` apart. */
+export function choicesOf(plan: object): ASTNode[] {
+  const parts = planParts.get(plan as ActionPlan) ?? [];
+  return parts.flatMap((part) => ("choice" in part ? [part.choice] : []));
+}
+
+const WRITES = new Set<string>([ACTION_STEPS.Set, ACTION_STEPS.Reset, ACTION_STEPS.Run]);
+const writes = (plan: ActionPlan) => plan.steps.some((s) => WRITES.has(s?.type));
+
+/** `Action([...])`. `written`: an action before it, in a list around it, may have changed the state. */
+function evaluateActionList(
+  listNode: ASTNode | undefined,
+  context: EvaluationContext,
+  written: boolean,
+): ActionPlan {
+  if (listNode?.k !== "Arr") {
+    const list = listNode ? evaluate(listNode, context) : [];
+    return flattenPlans(Array.isArray(list) ? list : []);
+  }
+  const values: unknown[] = [];
+  const parts: PlanPart[] = [];
+  for (const el of listNode.els) {
+    const isList = el.k === "Comp" && el.name === "Action";
+    const value = isList ? evaluateActionList(el.args[0], context, written) : evaluate(el, context);
+    values.push(value);
+    // An action call is always itself. Any other expression picks one, and only a change can alter that.
+    if (el.k !== "Comp" && written)
+      parts.push({ choice: el, choose: () => flattenPlans([evaluate(el, context)]) });
+    else if (isActionPlan(value)) parts.push(...partsOf(value));
+    else parts.push({ steps: flattenPlans([value]).steps });
+    written ||= isActionPlan(value) ? writes(value) : false;
+  }
+  const plan = flattenPlans(values);
+  if (parts.some((part) => "choice" in part)) planParts.set(plan, parts);
+  return plan;
+}
+
 /** A step call is a one-step plan, an invalid step an empty plan; Action([...]) flattens. */
 function evaluateActionCall(node: ASTNode & { k: "Comp" }, context: EvaluationContext): ActionPlan {
   const { name, args } = node;
-  if (name === "Action") {
-    const list = args.length > 0 ? evaluate(args[0], context) : [];
-    return flattenPlans(Array.isArray(list) ? list : []);
-  }
+  if (name === "Action") return evaluateActionList(args[0], context, false);
   const def = BUILTIN_STEPS[name]!;
   const step = def.step ? def.step(evaluateArgs(node, context)) : evaluateLazyStep(name, args);
   return { steps: step ? [step] : [] };

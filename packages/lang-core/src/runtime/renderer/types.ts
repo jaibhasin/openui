@@ -19,6 +19,8 @@ export interface RendererOptions {
   toolProvider?: () => ToolProviderInput | undefined;
   /** The app's callbacks, read on every call. */
   callbacks?: () => RendererCallbacks;
+  /** Also warn `onError` of each `$name` that is read but never gets a value. */
+  reportUnsetState?: boolean;
 }
 
 export interface RendererCallbacks {

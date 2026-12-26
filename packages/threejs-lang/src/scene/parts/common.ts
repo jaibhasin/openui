@@ -772,6 +772,7 @@ function ensureClicks(figure: FigureHandle): void {
     const start = down;
     down = null;
     if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) >= 4) return;
+    if (el.closest("[inert]")) return; // locked since the pointer went down
     const part = pickPart(figure, e.clientX, e.clientY);
     const click = part?.click;
     if (!click || click.ctx.view.isStreaming) return;

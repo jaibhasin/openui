@@ -26,10 +26,10 @@
  * label reads like the rest of the stream instead of popping in whole. A Label first drawn
  * outside streaming (a finished reply, a merged edit) shows its text at once.
  */
-import { isElementNode } from "@openuidev/lang-core";
 import * as THREE from "three";
 import type { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { z } from "zod/v4";
+import { idOfTarget } from "../../controls/rules";
 import { defineComponent, type ThreeComponent } from "../../library";
 import { prefersReducedMotion, tween } from "../../loop/tween";
 import type { RenderContext } from "../../reconciler/context";
@@ -103,21 +103,6 @@ const labelsByFigure = new WeakMap<
   { labels: Set<LabelInstance>; stop: () => void }
 >();
 
-function idOf(target: unknown): string | undefined {
-  if (isElementNode(target)) return target.statementId ?? target.componentId;
-  // A list of parts (what `@Each` gives): point at its first one, as a poster labels a row of
-  // pins by one of them. (@Each copies share an id; the first copy owns the registry entry.)
-  if (Array.isArray(target)) {
-    for (const item of target.flat(Infinity)) {
-      const id = idOf(item);
-      if (id) return id;
-    }
-    return undefined;
-  }
-  if (typeof target === "string") return target;
-  return undefined;
-}
-
 const label: ThreeComponent<LabelProps, LabelInstance> = {
   kind: "html",
   create(ctx) {
@@ -171,7 +156,7 @@ const label: ThreeComponent<LabelProps, LabelInstance> = {
     inst.text = text;
     inst.typed = inst.ctx.view.isStreaming || typing ? same : text.length;
     inst.tag.textContent = text.slice(0, inst.typed);
-    const nextTarget = idOf(props.target);
+    const nextTarget = idOfTarget(props.target);
     if (nextTarget !== inst.targetId) resetLayoutSmooth(inst);
     inst.targetId = nextTarget;
     const options = labelOptionsSchema.safeParse(props.options ?? {});

@@ -63,15 +63,15 @@ r.update(finalText, false); // once more when the reply ends
 
 Other options of `createRenderer(container, options)`:
 
-| Option                                                  | What it does                                                                                                                          |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `library`                                               | `threeLibrary` (everything), `uiLibrary` (HTML only), `sceneLibrary` (a Figure root), or your own from `createLibrary` / `.extend()`. |
-| `toolProvider`                                          | The tools `Query` / `Mutation` call (an object of async functions, or an MCP client).                                                 |
-| `initialState`                                          | Starting values for `$variables`.                                                                                                     |
-| `onAction`, `onStateUpdate`, `onError`, `onParseResult` | Passed straight to lang-core's runtime. `onError` also gets unknown components and bad props.                                         |
-| `resolveImage`                                          | `(phrase) => Promise<url>` for `Photo("desk fan")`. Without it a Photo shows a placeholder.                                           |
-| `gpu`                                                   | The WebGL backend; tests pass `createNoopBackend()`.                                                                                  |
-| `fontUrl`                                               | The hand-drawn font's stylesheet; `null` loads none.                                                                                  |
+| Option                                                  | What it does                                                                                                                                       |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `library`                                               | `threeLibrary` (everything), `uiLibrary` (HTML only), `sceneLibrary` (a Figure root), or your own from `createLibrary` / `.extend()`.              |
+| `toolProvider`                                          | The tools `Query` / `Mutation` call (an object of async functions, or an MCP client).                                                              |
+| `initialState`                                          | Starting values for `$variables`.                                                                                                                  |
+| `onAction`, `onStateUpdate`, `onError`, `onParseResult` | Passed to lang-core's runtime. `onAction` also gets `event.origin`; `onError` also gets unknown components, bad props and names that nothing sets. |
+| `resolveImage`                                          | `(phrase) => Promise<url>` for `Photo("desk fan")`. Without it a Photo shows a placeholder.                                                        |
+| `gpu`                                                   | The WebGL backend; tests pass `createNoopBackend()`.                                                                                               |
+| `fontUrl`                                               | The hand-drawn font's stylesheet; `null` loads none.                                                                                               |
 
 **Theming:** everything sits under `.openui-three-root`; override the CSS variables there
 (`--oui3-bg`, `--oui3-ink`, `--oui3-paper`, `--oui3-sky`, `--oui3-mint`, `--oui3-peach`,
@@ -207,14 +207,78 @@ entry loads no three.js:
 import { createProgram } from "openui-threejs/headless";
 
 const p = createProgram({ library, program, initialState });
-await p.tap("Toss"); // presses the Button with this label, or a 3D part by its name
+await p.use("Toss"); // as on the page, see below
 await p.tick(); // every running Timer goes off once
 p.read("$turns"); // 1
 p.problems; // what is wrong with the program: unknown names, bad arguments, failing sums
 ```
 
+A `$variable` that the program reads, but that nothing in it ever sets, is a warning in `problems` and in
+`onError`: `$over is read, but nothing gives it a value. Did you mean over, without the $?` It has the code
+`unset-state`, and the program goes on. If setting it is your app's part, give it in `initialState`, also
+when it is `null`. `run` and `read` refuse a `$name` that is neither in the program nor in `initialState`.
+
 A `$variable`'s starting value is worked out by the parser, which knows only the built-in functions. A
 random start therefore goes in a Timer: `Timer(0, @Set($deck, @Shuffle(cards)), $deck == null)`.
+
+## Using a program from outside
+
+An app can see and use a running program the way a person does: for a voice command, a test, or an
+assistant that plays its turn. It goes through the program's own rules. It is the same on the page
+(`createRenderer`) and without one (`createProgram`). The renderer never calls a model itself.
+
+```ts
+r.controls;
+// [{ id: "#rows.0:2", kind: "button", name: "Delete", near: "rent" },
+//  { id: "#seats", kind: "slider", name: "Seats", value: 1, min: 1, max: 10, step: 1 }, …]
+
+await r.use("square 5"); // press what has this name
+await r.use("#rows.0:2"); // or this id, when several have the name
+await r.use("Seats", 4); // give a field its value
+const { changed, actions } = await r.use([
+  { control: "Email", value: "asha@example.com" },
+  { control: "Send" },
+]);
+```
+
+- **`controls`** has everything that can be used now, in reading order: `button`, `toggle`, `input`,
+  `select`, `slider`, `tab`, and `part` for a 3D part with an `onClick`. What is disabled, hidden or in a
+  closed tab is left out. A component of your own library is in it when it has an `onClick` or an `action`.
+- **An id stays with its item.** When a row is deleted or moved while you think, its id goes with it. An id
+  whose item is gone is refused, and never means the row that took its place. Don't save ids: a program that
+  starts again may give others.
+- **`use` takes the path of a real press**, checks of the Form included. It rejects with a `ControlError`
+  whose message can go to a model as it is, and whose `code` says what kind it is: `ambiguous`, `disabled`,
+  `hidden`, `value`, `form`, … After that, nothing has changed.
+- **A list of steps counts as a whole or not at all.** Each step sees what the one before it did, so it can
+  open a tab and then press inside it. `onAction` hears of them once all have passed. A step that calls a
+  tool can't be taken back, so it has to be the last.
+- **One after the other.** `use` and `run` wait for each other, so two presses at once can't both start
+  from the old state.
+- **`event.origin`** in `onAction` is `"person"`, `"host"` (from `use`, `run` or `tap`) or `"timer"`.
+- **`timers`** has the Timers that are running, `waiting` when one is about to do something by itself, and
+  the `message` it would send with `@ToAssistant`.
+
+```ts
+const unlock = r.lock(); // on a page: people can't use it, the app can
+try {
+  await r.use(await askTheModel(r.controls));
+} finally {
+  unlock();
+}
+```
+
+While it is locked, Timers go on. A slider that is being dragged stops at its last value, and half-typed
+text stays: the cursor comes back to its place afterwards. Two locks need two unlocks. Another program in
+`update()`, or `dispose()`, ends every lock.
+
+`run('@Set(…)')` is for what the program has no control for. It skips the program's rules.
+
+## Keyboard and screen readers
+
+A 3D part that can be pressed is reached with Tab like any control. In a Figure the arrow keys go to the
+next part in that direction, Home and End to the first and the last, and Enter or Space presses it. A
+screen reader reads the part's `name` and the Labels that point at it, and says when it can't be pressed.
 
 ## How it works
 
@@ -254,6 +318,9 @@ update(text) ─▶ lang-core runtime ─▶ element tree ─▶ reconciler ─�
   shared canvas sits above the page.
 - The 3D can trail a fast scroll by one frame.
 - `Photo` needs a host `resolveImage`; the example's one uses Wikimedia Commons.
+- A pointer still presses a part with `hidden: true`. The keyboard and `use` don't.
+- `Action([@Set($n, 1), @ToAssistant("n is " + $n)])` sends the `$n` from before the press: the message is
+  written when the button is drawn. Values in a later `@Set` and choices between actions are new.
 - The language has no recursion and no running total over a list, so a widget can't search moves ahead: a
   chess engine doesn't fit in it.
 

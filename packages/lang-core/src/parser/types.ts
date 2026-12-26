@@ -163,12 +163,14 @@ export type OpenUIErrorSource = "parser" | "runtime" | "query" | "mutation";
  * Machine-readable error codes for the openui-lang pipeline.
  *
  * - Parser: "unknown-component", "missing-required", "null-required", "inline-reserved",
- *   "excess-args", "type-mismatch", "unknown-function", "no-root", "parse-exception", "parse-failed"
+ *   "excess-args", "type-mismatch", "unknown-function", "no-root", "parse-exception", "parse-failed",
+ *   "unset-state" (only where the renderer asks for it)
  * - Runtime: "runtime-error" (prop evaluation), "render-error" (React render)
  * - Query/Mutation: "tool-not-found", "tool-error", "mcp-error"
  */
 export type OpenUIErrorCode =
   | ValidationErrorCode
+  | "unset-state"
   | "runtime-error"
   | "render-error"
   | "parse-exception"

@@ -40,8 +40,16 @@ export interface Reconciler {
   render(root: ElementNode | null, host: ChildHost): void;
   /** Dispose every instance. */
   dispose(): void;
+  /** What is on the page for an element of the tree that was rendered last. */
+  find(node: ElementNode): MountedInstance | undefined;
   /** Number of mounted element instances (test hook). */
   instanceCount(): number;
+}
+
+export interface MountedInstance {
+  instance: unknown;
+  comp: ThreeComponent<any, any>;
+  ctx: RenderContext;
 }
 
 /** Options for wiring render errors to the runtime (Task 6). */
@@ -70,6 +78,8 @@ interface Mounted {
   slots: Map<object, Slot>;
   /** Ids this instance registered in `parts`. */
   registered: string[];
+  /** True until an update succeeds: what is on screen is older than the program. */
+  failed: boolean;
   /** False when create threw: nothing is shown and update is never called. */
   alive: boolean;
 }
@@ -101,6 +111,7 @@ export function createReconciler(
   let liveCount = 0;
   // One warning per component name for children that can't live in their host.
   const warnedPlacement = new Set<string>();
+  const byNode = new WeakMap<ElementNode, Mounted>();
   // Instances mid exit-animation, disposed when they finish (or when the reconciler is disposed).
   const exiting = new Set<() => void>();
 
@@ -158,6 +169,7 @@ export function createReconciler(
     value: unknown,
     host: ChildHost,
     parentCtx: RenderContext,
+    isEqual = false,
   ): void {
     let slot = slots.get(host.parent);
     if (!slot) {
@@ -184,7 +196,7 @@ export function createReconciler(
       if (typeof item === "string") {
         entry = reconcileText(existing, key, item, host);
       } else {
-        entry = reconcileElement(existing, key, item, host, parentCtx);
+        entry = reconcileElement(existing, key, item, host, parentCtx, isEqual);
       }
       if (existing && existing !== entry) removeEntry(existing, slot.host, false);
       if (entry) {
@@ -222,6 +234,7 @@ export function createReconciler(
     node: ElementNode,
     host: ChildHost,
     parentCtx: RenderContext,
+    isEqual: boolean,
   ): Entry | null {
     const def = library.components[node.typeName];
     if (!def) return null; // unknown component: lang-core reports it; render nothing
@@ -229,7 +242,7 @@ export function createReconciler(
 
     // Same key, same type: update in place.
     if (existing?.kind === "element" && existing.typeName === node.typeName) {
-      updateElement(existing, node, parentCtx);
+      updateElement(existing, node, parentCtx, isEqual);
       return existing;
     }
 
@@ -267,6 +280,7 @@ export function createReconciler(
       ctx: undefined as unknown as RenderContext,
       slots,
       registered: [],
+      failed: true,
       alive: false,
     };
     m.ctx = bindContext(parentCtx, slots);
@@ -276,6 +290,7 @@ export function createReconciler(
       componentId: node.componentId,
       partial: node.partial,
     };
+    byNode.set(node, m);
     const props = node.props;
     withBoundary(
       m.typeName,
@@ -288,6 +303,7 @@ export function createReconciler(
         // The first update gets empty previous props: apply everything.
         comp.update(m.instance, props, m.ctx, {});
         m.props = props;
+        m.failed = false;
       },
       (failure) => setRenderError(m, failure),
     );
@@ -295,7 +311,13 @@ export function createReconciler(
     return m;
   }
 
-  function updateElement(m: Mounted, node: ElementNode, parentCtx: RenderContext): void {
+  /** `isEqual`: the element around it has shown that this one's props are equal to the last ones. */
+  function updateElement(
+    m: Mounted,
+    node: ElementNode,
+    parentCtx: RenderContext,
+    isEqual: boolean,
+  ): void {
     bindContext(parentCtx, m.slots, m.ctx);
     // As in createElement: this instance's own ids, not the parent's copied in by bindContext.
     m.ctx.element = {
@@ -304,6 +326,7 @@ export function createReconciler(
       partial: node.partial,
     };
     m.node = node;
+    byNode.set(node, m);
     if (!m.alive) {
       // create threw before: try again with the new props.
       withBoundary(
@@ -316,6 +339,7 @@ export function createReconciler(
           register(m);
           m.comp.update(m.instance, node.props, m.ctx, {});
           m.props = node.props;
+          m.failed = false;
         },
         (failure) => setRenderError(m, failure),
       );
@@ -323,9 +347,9 @@ export function createReconciler(
       return;
     }
     const streaming = parentCtx.view.isStreaming;
-    const same =
-      rendersSame(m.props, node.props) && m.streaming === streaming && !m.comp.updateAlways;
-    if (!same) {
+    const equal = (isEqual && !m.failed) || rendersSame(m.props, node.props);
+    if (!equal || m.streaming !== streaming || m.comp.updateAlways) {
+      m.failed = true;
       withBoundary(
         m.typeName,
         () => {
@@ -333,12 +357,16 @@ export function createReconciler(
           // Only a successful update becomes the shown props: a throw keeps the last good ones.
           m.props = node.props;
           m.streaming = streaming;
+          m.failed = false;
         },
         (failure) => setRenderError(m, failure),
       );
+    } else {
+      // Equal, but with the elements of this tree in it: `find` has to know those.
+      m.props = node.props;
     }
     // Recurse even on a skip: the context (streaming, a form name) may have changed below.
-    mountOwnChildren(m);
+    mountOwnChildren(m, equal);
   }
 
   // The host an element was placed into, remembered for a retried create.
@@ -348,12 +376,13 @@ export function createReconciler(
   }
 
   /** Mount `props.children` into the component's child host, when it has one. */
-  function mountOwnChildren(m: Mounted): void {
+  function mountOwnChildren(m: Mounted, isEqual = false): void {
     const { comp } = m;
     if (!comp.childHost || !m.alive) return;
     const childHost = comp.childHost(m.instance);
     const overrides = comp.childContext?.(m.instance, m.ctx);
-    reconcileSlot(m.slots, m.props.children, childHost, deriveContext(m.ctx, overrides));
+    const ctx = deriveContext(m.ctx, overrides);
+    reconcileSlot(m.slots, m.props.children, childHost, ctx, isEqual);
   }
 
   // ── Placement ───────────────────────────────────────────────────────────────────────────
@@ -544,6 +573,10 @@ export function createReconciler(
         }
       }
       rootSlots.clear();
+    },
+    find(node) {
+      const m = byNode.get(node);
+      return m?.alive ? m : undefined;
     },
     instanceCount: () => liveCount,
   };

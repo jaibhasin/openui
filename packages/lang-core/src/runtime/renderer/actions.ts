@@ -8,7 +8,7 @@ import {
   type ActionPlan,
   type ParseResult,
 } from "../../parser/types";
-import { evaluate, type EvaluationContext } from "../evaluator";
+import { evaluate, stepsInOrder, type EvaluationContext } from "../evaluator";
 import type { QueryManager } from "../queryManager";
 import type { Store } from "../store";
 
@@ -79,10 +79,11 @@ export function createTriggerAction({
     }
 
     // ActionPlan path (v0.5) — sequential steps with halt-on-mutation-failure
-    // Form state is read per step so an earlier @Set in the same plan is visible.
+    // Form state is read per step so an earlier @Set in the same plan is visible. A choice among
+    // actions is made when its turn comes, for the same reason.
     const actionPlan = action as ActionPlan | undefined;
     if (actionPlan?.steps) {
-      for (const step of actionPlan.steps) {
+      for (const step of stepsInOrder(actionPlan)) {
         switch (step.type) {
           case ACTION_STEPS.Run: {
             if (step.refType === "mutation") {

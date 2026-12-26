@@ -173,6 +173,7 @@ export function baseContext(
     loop: createFrameLoop(() => 0),
     sharedRenderer: () => acquireSharedRenderer(createNoopBackend()),
     parts: createPartRegistry(),
+    acting: (_origin, act) => act(),
     ...overrides,
   };
 }

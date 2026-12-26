@@ -210,6 +210,58 @@ describe("createHeadlessRenderer", () => {
     msg.unmount();
   });
 
+  it("chooses among the actions of a list when their turn comes", async () => {
+    const onAction = vi.fn();
+    const click = async (action: string, more = "") => {
+      onAction.mockClear();
+      const msg = createHeadlessRenderer({ onAction });
+      const response = `$n = 0\nroot = Stack([Button("Go", ${action})])\n${more}`;
+      const { props } = child(msg.update(inputs({ response })).root, 0);
+      await msg.view()!.triggerAction("Go", undefined, props.action as never);
+      await msg.settled();
+      const said = onAction.mock.calls.map(([event]) => event.humanFriendlyMessage);
+      const n = msg.view()!.store.get("$n");
+      msg.unmount();
+      return { n, said, steps: (props.action as { steps: unknown[] }).steps.length };
+    };
+    const one = '$n == 1 ? @ToAssistant("one") : @ToAssistant("other")';
+    expect(await click(`Action([@Set($n, $n + 1), ${one}])`)).toEqual({
+      n: 1,
+      said: ["one"],
+      steps: 2,
+    });
+    // Before any change, and when nothing is chosen
+    expect((await click(`Action([${one}, @Set($n, 1)])`)).said).toEqual(["other"]);
+    expect(await click("Action([@Set($n, 1), $n == 1 ? Action([]) : @Set($n, 9)])")).toEqual({
+      n: 1,
+      said: [],
+      steps: 2,
+    });
+    // In a list inside a list, in a statement of its own, and one choice after another
+    expect((await click(`Action([@Set($n, 1), Action([${one}])])`)).said).toEqual(["one"]);
+    expect((await click("Action([@Set($n, 1), then])", `then = Action([${one}])`)).said).toEqual([
+      "one",
+    ]);
+    expect(
+      await click(
+        "Action([@Set($n, 1), $n == 1 ? @Set($n, 2) : null, $n == 2 ? @Set($n, 3) : null])",
+      ),
+    ).toMatchObject({ n: 3 });
+  });
+
+  it("tells two actions apart by what a later choice could give", () => {
+    const actionFor = (word: string) => {
+      const msg = createHeadlessRenderer({});
+      const choice = `$n == 1 ? @ToAssistant("${word}") : Action([])`;
+      const response = `$n = 0\nroot = Stack([Button("Go", Action([@Set($n, 1), ${choice}]))])`;
+      const button = child(msg.update(inputs({ response })).root, 0);
+      msg.unmount();
+      return button;
+    };
+    expect(rendersSame(actionFor("a"), actionFor("a"))).toBe(true);
+    expect(rendersSame(actionFor("a"), actionFor("b"))).toBe(false);
+  });
+
   it("keeps static elements identical across a store change", async () => {
     const msg = createHeadlessRenderer({});
     const before = msg.update(inputs());
@@ -918,5 +970,28 @@ describe("OpenUI Cloud bundles", () => {
     msg.runtime.retry();
     await vi.waitFor(() => expect(sales_total).toHaveBeenCalledTimes(2));
     msg.unmount();
+  });
+});
+
+describe("reportUnsetState", () => {
+  const program = "root = Text($over)\nover = 1";
+  const report = (reportUnsetState?: boolean) => {
+    const onError = vi.fn();
+    const runtime = createRendererRuntime({
+      library: createLibrary({ components: [Text] }),
+      callbacks: () => ({ onError }),
+      reportUnsetState,
+    });
+    runtime.mount();
+    for (const streaming of [true, false]) {
+      runtime.render(program, streaming);
+      runtime.commit();
+    }
+    return onError.mock.calls.flatMap(([errors]) => errors as OpenUIError[]);
+  };
+
+  it("warns once about a name that nothing sets, when asked to", () => {
+    expect(report(true)).toMatchObject([{ code: "unset-state", statementId: "root" }]);
+    expect(report()).toEqual([]);
   });
 });

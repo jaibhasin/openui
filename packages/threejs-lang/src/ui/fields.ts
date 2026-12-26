@@ -134,6 +134,8 @@ export interface FieldBinding {
    * default, (un)registers validation, redraws the message and disables while streaming.
    */
   sync(props: FieldProps): void;
+  /** Take the message away: the value has been put right by somebody else. */
+  clearError(): void;
   /** Remove listeners, the message element and the validation registration. */
   dispose(): void;
 }
@@ -189,6 +191,8 @@ export function bindField(
   }
 
   function onBlur() {
+    // A lock takes the focus away, and gives it back. The person hasn't left the field.
+    if (el.closest("[inert]")) return;
     const r = rules();
     if (r.length && validation && !ctx.view.isStreaming) {
       validation.validator.validateField(name(), binding.read(), r);
@@ -250,6 +254,7 @@ export function bindField(
       }
       showMessage();
     },
+    clearError: () => validation?.validator.clearFieldError(name()),
     dispose() {
       el.removeEventListener("blur", onBlur);
       el.removeEventListener("focus", onFocus);

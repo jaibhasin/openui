@@ -23,21 +23,16 @@
 import { isReactiveAssign, resolveStateField } from "@openuidev/lang-core";
 import { reactive } from "@openuidev/lang-core/runtime";
 import { z } from "zod/v4";
+import { tabsIn, type TabItem } from "../controls/rules";
 import { defineComponent, type DefinedComponent, type ThreeComponent } from "../library";
 import type { RenderContext } from "../reconciler/context";
-
-interface TabItem {
-  value: string;
-  label: string;
-  children: unknown;
-}
 
 interface TabsProps {
   items?: unknown;
   value?: unknown;
 }
 
-interface TabsInstance {
+export interface TabsInstance {
   root: HTMLElement;
   bar: HTMLElement;
   panel: HTMLElement;
@@ -46,18 +41,6 @@ interface TabsInstance {
   props: TabsProps;
   /** The tab buttons, by value, for reuse. */
   buttons: Map<string, HTMLButtonElement>;
-}
-
-/** The well-formed items (others are still streaming in). */
-function itemsOf(items: unknown): TabItem[] {
-  return (Array.isArray(items) ? items : [])
-    .filter((i): i is Record<string, unknown> => !!i && typeof i === "object")
-    .filter((i) => i.value != null)
-    .map((i) => ({
-      value: String(i.value),
-      label: String(i.label ?? i.value),
-      children: i.children ?? null,
-    }));
 }
 
 /** The bound field when `value` is a `$binding`, else null. */
@@ -82,7 +65,7 @@ function activeValue(inst: TabsInstance, items: TabItem[], ctx: RenderContext): 
 }
 
 function render(inst: TabsInstance, ctx: RenderContext): void {
-  const items = itemsOf(inst.props.items);
+  const items = tabsIn(inst.props.items);
   const active = activeValue(inst, items, ctx);
 
   // The tab bar: one button per item, in order, reused by value.
