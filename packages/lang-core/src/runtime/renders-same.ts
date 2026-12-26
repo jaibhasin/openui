@@ -1,5 +1,6 @@
 /** Ported from react-lang 1.2.0 Renderer.tsx. */
 import { isElementNode } from "../parser/types";
+import { choicesOf } from "./evaluator";
 
 /**
  * True when two values render the same: equal plain data, with elements compared on what a
@@ -46,5 +47,6 @@ export function rendersSame(a: unknown, b: unknown, depth = 0): boolean {
       return false;
     }
   }
-  return true;
+  // A choice in an action that is made on click isn't in its steps
+  return !("steps" in a) || rendersSame(choicesOf(a), choicesOf(b), depth + 1);
 }
