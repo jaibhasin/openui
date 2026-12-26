@@ -6,9 +6,9 @@
  * itself, so SelectItems are never mounted as components inside it. Until a value is chosen, a
  * placeholder option is shown, so the store isn't filled with a value the user never picked.
  */
-import { isElementNode } from "@openuidev/lang-core";
 import { reactive } from "@openuidev/lang-core/runtime";
 import { z } from "zod/v4";
+import { choicesIn } from "../controls/rules";
 import { defineComponent, type ThreeComponent } from "../library";
 import { bindField, setControlValue, type FieldBinding } from "./fields";
 
@@ -55,16 +55,6 @@ interface SelectInstance {
   optionsKey: string;
 }
 
-function optionsOf(items: unknown): { value: string; label: string }[] {
-  return (Array.isArray(items) ? items : [])
-    .filter((i) => isElementNode(i) && i.typeName === "SelectItem")
-    .map((i) => {
-      const p = (i as { props: Record<string, unknown> }).props;
-      const value = String(p.value ?? "");
-      return { value, label: String(p.label ?? value) };
-    });
-}
-
 const select: ThreeComponent<SelectProps, SelectInstance> = {
   kind: "html",
   updateAlways: true,
@@ -87,7 +77,7 @@ const select: ThreeComponent<SelectProps, SelectInstance> = {
     const { select: el, field } = inst;
     field.sync(props);
     el.name = String(props.name ?? "");
-    const options = optionsOf(props.items);
+    const options = choicesIn(props.items);
     const key = JSON.stringify(options);
     if (key !== inst.optionsKey) {
       inst.optionsKey = key;

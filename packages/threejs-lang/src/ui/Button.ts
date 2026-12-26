@@ -13,8 +13,9 @@
  * A Button whose action has no steps, `Action([])`, has nothing to do right now and is disabled
  * too: a taken square, "Next" on the last page. (No action at all still talks to the assistant.)
  */
-import { ACTION_STEPS, action, defineAction, steps, type ActionPlan } from "@openuidev/lang-core";
+import { action, defineAction, steps } from "@openuidev/lang-core";
 import { z } from "zod/v4";
+import { isIdle, needsValidation, shareLook } from "../controls/rules";
 import { defineComponent, type ThreeComponent } from "../library";
 import type { RenderContext } from "../reconciler/context";
 import { findForm } from "./fields";
@@ -46,48 +47,16 @@ interface ButtonInstance {
   props: ButtonProps;
 }
 
-/**
- * Whether clicking must validate the enclosing form first, as react-ui's Button decides: always
- * for a legacy action object or none, and for an action plan only when it sends something
- * (ToAssistant, a library action, a Mutation) — a plain `@Set` needs no valid form.
- */
-function needsValidation(plan: unknown): boolean {
-  const stepsOf = (plan as ActionPlan | undefined)?.steps;
-  if (!Array.isArray(stepsOf)) return true;
-  return stepsOf.some(
-    (s) =>
-      s.type === ACTION_STEPS.ToAssistant ||
-      s.type === "custom_action" ||
-      (s.type === ACTION_STEPS.Run && s.refType === "mutation"),
-  );
-}
-
-/** An action plan with no steps: there is nothing to press for. */
-function isIdle(plan: unknown): boolean {
-  const stepsOf = (plan as ActionPlan | null | undefined)?.steps;
-  return Array.isArray(stepsOf) && stepsOf.length === 0;
-}
-
 /** Run the main action. `ctx` is mutated in place each pass, so these reads are current. */
 function click(inst: ButtonInstance, ctx: RenderContext): void {
   const { view, formName } = ctx;
   if (view.isStreaming) return;
   const { props } = inst;
   const form = findForm(ctx);
-  const primary = props.variant !== "secondary";
-  if (form && primary && needsValidation(props.action)) {
+  if (form && needsValidation(props.variant, props.action)) {
     if (!form.validator.validateForm()) return;
   }
   void view.triggerAction(String(props.label ?? ""), formName, props.action as never);
-}
-
-/** The share icon: an arrow for a link, two squares for copy. */
-function shareIcon(share: unknown): { icon: string; title: string } {
-  const first = (share as ActionPlan | undefined)?.steps?.[0];
-  const isUrl =
-    first?.type === ACTION_STEPS.OpenUrl ||
-    (share as { type?: string } | undefined)?.type === "open_url";
-  return isUrl ? { icon: "↗", title: "Open link" } : { icon: "⧉", title: "Copy" };
 }
 
 const button: ThreeComponent<ButtonProps, ButtonInstance> = {
@@ -127,7 +96,7 @@ const button: ThreeComponent<ButtonProps, ButtonInstance> = {
     inst.share.disabled = streaming;
     inst.share.hidden = !props.share;
     if (props.share) {
-      const { icon, title } = shareIcon(props.share);
+      const { icon, title } = shareLook(props.share);
       inst.share.textContent = icon;
       inst.share.title = title;
       inst.share.setAttribute("aria-label", title);

@@ -18,6 +18,7 @@
 import { action } from "@openuidev/lang-core";
 import { reactive } from "@openuidev/lang-core/runtime";
 import { z } from "zod/v4";
+import { isOn } from "../controls/rules";
 import { defineComponent, type ThreeComponent } from "../library";
 import { bindField, type FieldBinding } from "./fields";
 
@@ -36,8 +37,6 @@ interface ToggleInstance {
   props: ToggleProps;
   field: FieldBinding;
 }
-
-const isOn = (value: unknown) => value === true || value === "true";
 
 const toggle: ThreeComponent<ToggleProps, ToggleInstance> = {
   kind: "html",

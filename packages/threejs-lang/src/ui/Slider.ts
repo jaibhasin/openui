@@ -14,6 +14,7 @@
  */
 import { reactive } from "@openuidev/lang-core/runtime";
 import { z } from "zod/v4";
+import { num, sliderRange } from "../controls/rules";
 import { defineComponent, type ThreeComponent } from "../library";
 import { bindField, setControlValue, type FieldBinding } from "./fields";
 
@@ -33,12 +34,6 @@ interface SliderInstance {
   input: HTMLInputElement;
   readout: HTMLElement;
   field: FieldBinding;
-}
-
-/** A finite number, or `fallback`. */
-function num(value: unknown, fallback: number): number {
-  const n = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
-  return typeof n === "number" && Number.isFinite(n) ? n : fallback;
 }
 
 const slider: ThreeComponent<SliderProps, SliderInstance> = {
@@ -65,10 +60,7 @@ const slider: ThreeComponent<SliderProps, SliderInstance> = {
   update(inst, props) {
     const { input: el, field } = inst;
     field.sync(props);
-    let min = num(props.min, 0);
-    let max = num(props.max, 1);
-    if (max < min) [min, max] = [max, min];
-    const step = num(props.step, 0.01);
+    const { min, max, step } = sliderRange(props);
     el.name = String(props.name ?? "");
     el.min = String(min);
     el.max = String(max);
