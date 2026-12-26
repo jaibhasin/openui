@@ -37,7 +37,7 @@ import type { GpuBackend } from "./gpu/backend";
 import { acquireSharedRenderer, type SharedRenderer } from "./gpu/sharedRenderer";
 import type { ChildHost, Library } from "./library";
 import { createFrameLoop } from "./loop/frameLoop";
-import { createProgramReader, type ProgramReader } from "./program";
+import { createProgramReader, type ProgramReader, type Running } from "./program";
 import { createPartRegistry, type RenderContext } from "./reconciler/context";
 import { createReconciler, type Reconciler } from "./reconciler/reconcile";
 import { createGeometryCache } from "./scene/geometryCache";
@@ -107,6 +107,7 @@ export function createRenderer(
   const opts = options;
   const runtime: RendererRuntime = createRendererRuntime({
     library: opts.library,
+    reportUnsetState: true,
     initialState: () => opts.initialState,
     toolProvider: () => opts.toolProvider,
     callbacks: () => ({
@@ -264,9 +265,10 @@ export function createRenderer(
 
   let reader: ProgramReader | null = null;
   /** The program and how to read it, for run() and read(). */
-  function running(): { reader: ProgramReader; program: string } {
+  function running(): { reader: ProgramReader; now: Running } {
     if (disposed || !mounted || text === null) throw new Error("No program is running");
-    return { reader: (reader ??= createProgramReader(opts.library)), program: text };
+    reader ??= createProgramReader(opts.library);
+    return { reader, now: { program: text, parsed: runtime.getParseResult(), view: base.view } };
   }
 
   return {
@@ -280,16 +282,16 @@ export function createRenderer(
     lock: lock.close,
     run: (action) =>
       desk.inTurn(async () => {
-        const { reader, program } = running();
+        const { reader, now } = running();
         if (streaming) throw new Error("The reply is still streaming");
-        const plan = reader.plan(action, program, base.view);
+        const plan = reader.plan(action, now);
         await desk.acting("host", () => base.view.triggerAction("", undefined, plan));
         // Notifications draw on the next microtask. Whoever awaits this sees the result on the page.
         render();
       }),
     read(expression) {
-      const { reader, program } = running();
-      return reader.read(expression, program, base.view);
+      const { reader, now } = running();
+      return reader.read(expression, now);
     },
     update(nextText, isStreaming) {
       if (disposed) return;

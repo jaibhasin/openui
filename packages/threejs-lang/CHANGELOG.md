@@ -17,9 +17,14 @@ program from outside" in the README. It works the same with `createRenderer` and
 - **`renderer.lock()`** keeps people out while the app works.
 - **`event.origin`** in `onAction`: `"person"`, `"host"` or `"timer"`.
 - **Keyboard and screen readers** reach 3D parts that can be pressed.
+- **A warning** in `onError` and `problems` when a program reads a `$name` that nothing sets, such as `$over`
+  where it has a statement called `over`. It has the code `unset-state`, and the program still runs. An app
+  that sets such a name itself gives it in `initialState`.
 
 ### Changed
 
+- `run` and `read` refuse a `$name` that is neither in the program nor in `initialState`. `run` used to set it
+  without a word, and `read` gave `null`.
 - `run` and `use` wait for each other. `run` still starts at once when nothing is waiting.
 - `createProgram`: `tap` and `targets` keep to the open tab and to what a Form allows, a Timer in a closed
   tab stands still, and a field's starting text is part of `state`, all as on the page. `tap` presses the

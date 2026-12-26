@@ -106,6 +106,7 @@ export function createProgram({
   };
   const runtime = createRendererRuntime({
     library,
+    reportUnsetState: true,
     initialState: () => initialState,
     callbacks: () => ({ onAction: desk.handlers.onAction, onError: note }),
   });
@@ -171,6 +172,8 @@ export function createProgram({
     ]);
   }
 
+  const running = () => ({ program, parsed: runtime.getParseResult(), view: out.view });
+
   /** Every element on the page now, in reading order. */
   function* elements(value: unknown = out.tree.root): Generator<ElementNode> {
     if (Array.isArray(value)) {
@@ -213,10 +216,10 @@ export function createProgram({
       return desk.timers;
     },
     use: desk.use,
-    read: (expression) => reader.read(expression, program, out.view),
+    read: (expression) => reader.read(expression, running()),
     run: (action) =>
       desk.inTurn(async () => {
-        const plan = reader.plan(action, program, out.view);
+        const plan = reader.plan(action, running());
         await desk.acting("host", () => out.view.triggerAction("", undefined, plan));
         refresh();
       }),

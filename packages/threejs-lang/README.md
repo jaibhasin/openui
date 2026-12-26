@@ -63,15 +63,15 @@ r.update(finalText, false); // once more when the reply ends
 
 Other options of `createRenderer(container, options)`:
 
-| Option                                                  | What it does                                                                                                                          |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `library`                                               | `threeLibrary` (everything), `uiLibrary` (HTML only), `sceneLibrary` (a Figure root), or your own from `createLibrary` / `.extend()`. |
-| `toolProvider`                                          | The tools `Query` / `Mutation` call (an object of async functions, or an MCP client).                                                 |
-| `initialState`                                          | Starting values for `$variables`.                                                                                                     |
-| `onAction`, `onStateUpdate`, `onError`, `onParseResult` | Passed to lang-core's runtime. `onAction` also gets `event.origin`; `onError` also gets unknown components and bad props.             |
-| `resolveImage`                                          | `(phrase) => Promise<url>` for `Photo("desk fan")`. Without it a Photo shows a placeholder.                                           |
-| `gpu`                                                   | The WebGL backend; tests pass `createNoopBackend()`.                                                                                  |
-| `fontUrl`                                               | The hand-drawn font's stylesheet; `null` loads none.                                                                                  |
+| Option                                                  | What it does                                                                                                                                       |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `library`                                               | `threeLibrary` (everything), `uiLibrary` (HTML only), `sceneLibrary` (a Figure root), or your own from `createLibrary` / `.extend()`.              |
+| `toolProvider`                                          | The tools `Query` / `Mutation` call (an object of async functions, or an MCP client).                                                              |
+| `initialState`                                          | Starting values for `$variables`.                                                                                                                  |
+| `onAction`, `onStateUpdate`, `onError`, `onParseResult` | Passed to lang-core's runtime. `onAction` also gets `event.origin`; `onError` also gets unknown components, bad props and names that nothing sets. |
+| `resolveImage`                                          | `(phrase) => Promise<url>` for `Photo("desk fan")`. Without it a Photo shows a placeholder.                                                        |
+| `gpu`                                                   | The WebGL backend; tests pass `createNoopBackend()`.                                                                                               |
+| `fontUrl`                                               | The hand-drawn font's stylesheet; `null` loads none.                                                                                               |
 
 **Theming:** everything sits under `.openui-three-root`; override the CSS variables there
 (`--oui3-bg`, `--oui3-ink`, `--oui3-paper`, `--oui3-sky`, `--oui3-mint`, `--oui3-peach`,
@@ -212,6 +212,11 @@ await p.tick(); // every running Timer goes off once
 p.read("$turns"); // 1
 p.problems; // what is wrong with the program: unknown names, bad arguments, failing sums
 ```
+
+A `$variable` that the program reads, but that nothing in it ever sets, is a warning in `problems` and in
+`onError`: `$over is read, but nothing gives it a value. Did you mean over, without the $?` It has the code
+`unset-state`, and the program goes on. If setting it is your app's part, give it in `initialState`, also
+when it is `null`. `run` and `read` refuse a `$name` that is neither in the program nor in `initialState`.
 
 A `$variable`'s starting value is worked out by the parser, which knows only the built-in functions. A
 random start therefore goes in a Timer: `Timer(0, @Set($deck, @Shuffle(cards)), $deck == null)`.
