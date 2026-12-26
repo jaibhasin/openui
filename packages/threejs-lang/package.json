@@ -45,7 +45,8 @@
     "format:fix": "prettier --write ./src",
     "format:check": "prettier --check ./src",
     "prepare": "pnpm run build",
-    "ci": "pnpm run lint:check && pnpm run format:check && pnpm run test && tsc -p tsconfig.test.json --noEmit"
+    "ci": "pnpm run lint:check && pnpm run format:check && pnpm run test && tsc -p tsconfig.test.json --noEmit",
+    "pack:npm": "node npm/pack.mjs"
   },
   "keywords": [
     "openui",
