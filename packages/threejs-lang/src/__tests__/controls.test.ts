@@ -540,4 +540,83 @@ save = Mutation("save", {text: $t})`;
       expect(p.read("$busy")).toBe(false);
     });
   });
+
+  describe("3D parts for the keyboard", () => {
+    const keys = (h: Harness) => [
+      ...h.container.querySelectorAll<HTMLButtonElement>(".oui3-part-key"),
+    ];
+    const press = (el: Element, key: string) =>
+      el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+
+    it("has a named button for every part, and one stop for Tab", async () => {
+      const { h, p } = onPage(BOARD);
+      h.frame();
+      expect(keys(h).map((k) => k.getAttribute("aria-label"))).toEqual(
+        [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `square ${n}`),
+      );
+      expect(keys(h).filter((k) => k.tabIndex === 0)).toHaveLength(1);
+      expect(h.container.querySelector(".oui3-part-keys")!.getAttribute("aria-label")).toBe(
+        "Board",
+      );
+      keys(h)[4]!.focus();
+      expect(keys(h)[4]!.tabIndex).toBe(0);
+      keys(h)[4]!.click();
+      await h.settle();
+      expect(p.read("$cells[4]")).toBe("X");
+      // Taken now: it says so, keeps the focus, and does nothing more.
+      expect(keys(h)[4]!.getAttribute("aria-disabled")).toBe("true");
+      expect(document.activeElement).toBe(keys(h)[4]);
+      keys(h)[4]!.click();
+      await h.settle();
+      expect(p.read("$turn")).toBe("O");
+    });
+
+    it("moves with the arrows as the parts lie on the screen", () => {
+      const flat = "{tilt: 60, turn: 0}";
+      const { h } = onPage(
+        BOARD.replace(
+          'Action([@Set($cells, @Replace($cells, i, $turn)), @Set($turn, $turn == "X" ? "O" : "X")]))))',
+          `@Reset($turn))), ${flat})`,
+        ),
+      );
+      h.frame(600, 400);
+      const all = keys(h);
+      all[4]!.focus();
+      // Seen from the front right: right is the next square, down is towards the viewer.
+      for (const [key, to] of [
+        ["ArrowRight", 5],
+        ["ArrowLeft", 4],
+        ["ArrowDown", 7],
+        ["Home", 0],
+        ["End", 8],
+      ] as const) {
+        press(document.activeElement!, key);
+        expect([key, all.indexOf(document.activeElement as HTMLButtonElement)]).toEqual([key, to]);
+      }
+    });
+
+    it("leaves nothing behind when parts, or the Figure, go", async () => {
+      const { h, p } = onPage(`root = Stack([$on ? fig : null, Button("Off", @Set($on, false))])
+$on = true
+$two = true
+fig = Figure("F", [Box([1, 1, 1], [0, 0, 0], "alu", {name: "a"}, @Set($two, !$two)), $two ? b : null, Sphere(1, [0, 3, 0])])
+b = Box([1, 1, 1], [2, 0, 0], "alu", {name: "b"}, @Set($two, false))`);
+      expect(keys(h)).toHaveLength(2);
+      keys(h)[1]!.focus();
+      await p.use("b");
+      expect(keys(h)).toHaveLength(1);
+      expect(document.activeElement).toBe(keys(h)[0]);
+      await p.use("Off");
+      expect(keys(h)).toHaveLength(0);
+      expect(h.container.querySelector(".oui3-part-keys")).toBeNull();
+    });
+
+    it("finds a part that is copied by a Repeat, once", () => {
+      const { h, p } = onPage(`root = Figure("Wheel", [Repeat(blade, 5, {ring: {radius: 1}})])
+blade = Box([1, 1, 1], [0, 0, 0], "alu", {name: "blade"}, @Set($n, 1))
+$n = 0`);
+      expect(p.controls).toMatchObject([{ kind: "part", name: "blade", id: "#blade" }]);
+      expect(keys(h)).toHaveLength(1);
+    });
+  });
 });

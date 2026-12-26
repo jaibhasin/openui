@@ -353,3 +353,39 @@
     transition: none;
   }
 }
+
+/* ─── 3D parts for the keyboard (scene/partKeys.ts) ─── */
+
+.oui3-part-keys {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: calc(var(--oui3-canvas-z, 10) + 2);
+}
+.oui3-part-key {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  opacity: 0;
+  pointer-events: none;
+}
+.oui3-part-key:focus-visible {
+  opacity: 1;
+  outline: none;
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 2px var(--oui3-paper),
+    0 0 0 5px var(--oui3-ink);
+}
+.oui3-part-key[aria-disabled="true"]:focus-visible {
+  box-shadow:
+    0 0 0 2px var(--oui3-paper),
+    0 0 0 4px color-mix(in srgb, var(--oui3-ink) 45%, transparent);
+}

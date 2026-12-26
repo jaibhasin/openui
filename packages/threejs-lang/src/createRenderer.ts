@@ -25,12 +25,14 @@ import {
   type RendererView,
   type ToolProviderInput,
 } from "@openuidev/lang-core/runtime";
+import * as THREE from "three";
 import {
   ControlError,
   createControlDesk,
   type ProgramActionEvent,
   type ProgramControls,
 } from "./controls/use";
+import type { Found } from "./controls/walk";
 import type { GpuBackend } from "./gpu/backend";
 import { acquireSharedRenderer, type SharedRenderer } from "./gpu/sharedRenderer";
 import type { ChildHost, Library } from "./library";
@@ -40,6 +42,7 @@ import { createPartRegistry, type RenderContext } from "./reconciler/context";
 import { createReconciler, type Reconciler } from "./reconciler/reconcile";
 import { createGeometryCache } from "./scene/geometryCache";
 import { createMaterialCache } from "./scene/materials";
+import { createPartKeys, type PartKey } from "./scene/partKeys";
 import { injectTheme } from "./theme/injectTheme";
 import type { FieldBinding } from "./ui/fields";
 import type { TabsInstance } from "./ui/Tabs";
@@ -134,6 +137,9 @@ export function createRenderer(
     resolveImage: opts.resolveImage,
     enterAnimation: opts.enterAnimation,
   };
+  const partKeys = createPartKeys(() =>
+    base.view.isStreaming ? null : desk.walk().controls.flatMap(toPartKey),
+  );
   const reconciler: Reconciler = createReconciler(opts.library, base, {
     setRenderError: (owner, failure) => runtime.setRenderError(owner, failure),
   });
@@ -171,9 +177,11 @@ export function createRenderer(
     reconciler.render(tree, host);
     drawn = tree;
     loop.invalidate();
+    // A program without 3D never has parts to press. While it streams, nothing can be pressed yet.
+    if (shared && !view.isStreaming) partKeys.changed();
   }
 
-  // ─── Controls ───
+  // ─── Controls: for the host, and for the keyboard ───
 
   const desk = createControlDesk({
     settle() {
@@ -208,6 +216,32 @@ export function createRenderer(
     onAction: () => opts.onAction,
     onStateUpdate: () => opts.onStateUpdate,
   });
+
+  /** What the keyboard needs to know of a 3D part. Nothing for other controls, or for a hidden one. */
+  function toPartKey(part: Found): PartKey[] {
+    // The part that a Repeat copies is never shown itself.
+    const shown = part.kind === "part" ? reconciler.find(part.repeat ?? part.el) : undefined;
+    if (!shown?.ctx.figure || part.blocked?.code === "hidden") return [];
+    const object = shown.comp.node?.(shown.instance) ?? shown.instance;
+    if (!(object instanceof THREE.Object3D)) return [];
+    const words = (part.el.props.options as { name?: unknown } | undefined)?.name;
+    return [
+      {
+        key: part.path,
+        figure: shown.ctx.figure,
+        object,
+        name: part.name,
+        near: part.near(),
+        disabled: part.blocked !== undefined,
+        press() {
+          // What it does may have changed since.
+          const now = desk.walk().controls.find((it) => it.path === part.path);
+          if (!now || now.blocked || base.view.isStreaming) return;
+          void base.view.triggerAction(String(words ?? ""), now.form, now.action as never);
+        },
+      },
+    ];
+  }
 
   // Store and query notifications: render again with the last inputs, once per microtask.
   const unsubscribe = runtime.subscribe(() => {
@@ -259,6 +293,7 @@ export function createRenderer(
       disposed = true;
       unsubscribe();
       runtime.unmount();
+      partKeys.dispose();
       reconciler.dispose();
       stopFrameHook();
       base.materials.disposeAll();
